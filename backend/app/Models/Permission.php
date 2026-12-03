@@ -28,7 +28,7 @@ class Permission extends Model
     // Many-Many between Role and Permission
     public function roles(): BelongsToMany
     {
-        return $this->belongsToMany(Role::class, 'role_permissions','permission_id','role_id');
+        return $this->belongsToMany(Role::class, 'role_permissions','permission_id','role_id')->withTimestamps();
     }
     public function userPermissions(): BelongsToMany
     {
