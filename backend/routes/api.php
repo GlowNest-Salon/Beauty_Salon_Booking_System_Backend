@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\UserPermissionController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -13,7 +15,86 @@ use Illuminate\Support\Facades\Route;
 | be assigned to the "api" middleware group. Make something great!
 |
 */
-
-Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
-    return $request->user();
+Route::prefix('auth')->group(function () {
+    Route::post('/register', [App\Http\Controllers\AuthController::class, 'register']);
+    Route::post('/login', [App\Http\Controllers\AuthController::class, 'login']);
+    Route::post('/google', [App\Http\Controllers\GoogleAuthController::class, 'redirectToGoogle']);
 });
+
+Route::middleware('auth:sanctum')->group(function(){
+    Route::post('/logout', [AuthController::class,'logout']);
+    Route::get('/profile',[UserPermissionController::class,'profile']);
+    Route::put('/profile',[UserPermissionController::class,'updateProfile']);
+
+
+    //permission for role management
+    Route::middleware('permission:view-roles')->group(function(){
+        Route::get('/roles', [App\Http\Controllers\RoleController::class, 'index']);
+    }); 
+    Route::middleware('permission:create-roles')->group(function(){
+        Route::post('/roles', [App\Http\Controllers\RoleController::class, 'store']);
+    }); 
+    Route::middleware('permission:update-roles')->group(function(){
+        Route::put('/roles/{id}', [App\Http\Controllers\RoleController::class, 'update']);
+    }); 
+    Route::middleware('permission:delete-roles')->group(function(){
+        Route::delete('/roles/{id}', [App\Http\Controllers\RoleController::class, 'destroy']);
+    });
+
+    //check permission for user management
+    Route::middleware('permission:view-users')->group(function(){
+        Route::get('/users', [App\Http\Controllers\UserController::class, 'index']);
+    });
+    Route::middleware('permission:create-users')->group(function(){
+        Route::post('/users', [App\Http\Controllers\UserController::class, 'store']);
+    });
+    Route::middleware('permission:update-users')->group(function(){
+        Route::put('/users/{id}', [App\Http\Controllers\UserController::class, 'update']);
+    });
+    Route::middleware('permission:delete-users')->group(function(){
+        Route::delete('/users/{id}', [App\Http\Controllers\UserController::class, 'destroy']);
+    });  
+    
+    //check permission for permission management
+    Route::middleware('permission:view-permissions')->group(function(){
+        Route::get('/permissions', [App\Http\Controllers\PermissionController::class, 'index']);
+    });
+    Route::middleware('permission:create-permissions')->group(function(){
+        Route::post('/permissions', [App\Http\Controllers\PermissionController::class, 'store']);
+    });
+    Route::middleware('permission:update-permissions')->group(function(){
+        Route::put('/permissions/{id}', [App\Http\Controllers\PermissionController::class, 'update']);
+    });
+    Route::middleware('permission:delete-permissions')->group(function(){
+        Route::delete('/permissions/{id}', [App\Http\Controllers\PermissionController::class, 'destroy']);
+    });
+    //check permission for view Permission of role
+    Route::middleware('permission:view-permissions')->group(function(){
+        Route::get('/roles/{roleId}/permissions', [App\Http\Controllers\RolePermissionController::class, 'index']);
+    });
+    //check permission for assign Permission To role
+    Route::middleware('permission:assign-permissions')->group(function(){
+        Route::post('/roles/{roleId}/permissions', [App\Http\Controllers\RolePermissionController::class, 'assignPermissionRole']);
+    });
+    //check permission for remove Permission From role
+    Route::middleware('permission:remove-permissions')->group(function(){
+        Route::delete('/roles/{roleId}/permissions/{permissionId}', [App\Http\Controllers\RolePermissionController::class, 'removePermissionRole']);
+    });
+
+    //check permission for view Permission of user
+    Route::middleware('permission:view-permissions')->group(function(){
+        Route::get('/users/{userId}/permissions', [App\Http\Controllers\UserPermissionController::class, 'index']);
+    });
+    //check permission for assign Permission To user
+    Route::middleware('permission:assign-permissions')->group(function(){
+        Route::post('/users/{userId}/permissions', [App\Http\Controllers\UserPermissionController::class, 'assignPermissionUser']);
+    });
+    //check permission for remove Permission From user
+    Route::middleware('permission:remove-permissions')->group(function(){
+        Route::delete('/users/{userId}/permissions/{permissionId}', [App\Http\Controllers\UserPermissionController::class, 'removePermissionUser']);
+    });
+
+});  
+
+
+   

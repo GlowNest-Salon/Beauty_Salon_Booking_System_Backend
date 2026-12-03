@@ -20,11 +20,13 @@ class User extends Authenticatable
         'role_id',
         'name',
         'email',
-        'phone',
+        'phone',  
         'password',
         'gender',
         'profile_image',
-        'status'
+        'status',
+        'google_id',
+        'provider',
     ];
 
     protected $hidden = [
@@ -51,7 +53,7 @@ class User extends Authenticatable
     }
 
     // Many-to-Many: Users and Permissions
-    public function userPermissions(): BelongsToMany
+    public function permissions(): BelongsToMany
     {
         return $this->belongsToMany(
             Permission::class,
@@ -64,17 +66,22 @@ class User extends Authenticatable
     // Check User Permission
     public function hasPermission(string $permission): bool
     {
-        // Check direct user permission first
-        $userPermission = $this->userPermissions()
+        // 1. Super Admin can access all permissions
+        if ($this->role && $this->role->slug === 'super-admin') {
+            return true;
+        }
+
+        // 2. Check direct user permission first
+        $userPermission = $this->permissions()
             ->where('slug', $permission)
             ->first();
 
-        // Direct permission overrides role permission
+        // 3. Direct user permission overrides role permission
         if ($userPermission) {
             return $userPermission->pivot->type === 'allow';
         }
 
-        // Check role permission
+        // 4. Check role permission
         return $this->role()
             ->whereHas('permissions', function ($query) use ($permission) {
                 $query->where('slug', $permission);
