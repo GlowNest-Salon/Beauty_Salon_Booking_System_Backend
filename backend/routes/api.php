@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CustomerMemberShipController;
+use App\Http\Controllers\CustomerTierConttroller;
 use App\Http\Controllers\UserPermissionController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -25,6 +27,7 @@ Route::middleware('auth:sanctum')->group(function(){
     Route::post('/logout', [AuthController::class,'logout']);
     Route::get('/profile',[UserPermissionController::class,'profile']);
     Route::put('/profile',[UserPermissionController::class,'updateProfile']);
+    
 
 
     //permission for role management
@@ -94,7 +97,24 @@ Route::middleware('auth:sanctum')->group(function(){
         Route::delete('/users/{userId}/permissions/{permissionId}', [App\Http\Controllers\UserPermissionController::class, 'removePermissionUser']);
     });
 
+     //check permission for view customer tiers
+    //check permission for view Permission of user
+    Route::middleware('permission:view-customer-tiers')->group(function(){
+        Route::get('/customer-tiers', [App\Http\Controllers\CustomerTierConttroller::class, 'index']);
+    }); 
+    Route::middleware('permission:create-customer-tiers')->group(function(){
+        Route::post('/customer-tiers', [App\Http\Controllers\CustomerTierConttroller::class, 'store']);
+    }); 
+    Route::middleware('permission:show-customer-tiers')->group(function(){
+        Route::get('/customer-tiers', [App\Http\Controllers\CustomerTierConttroller::class, 'show']);
+    }); 
+    Route::middleware('permission:update-customer-tiers')->group(function(){
+        Route::put('/customer-tiers/{id}', [App\Http\Controllers\CustomerTierConttroller::class, 'update']);
+    }); 
+    Route::middleware('permission:delete-customer-tiers')->group(function(){
+        Route::delete('/customer-tiers/{id}', [App\Http\Controllers\CustomerTierConttroller::class, 'destroy']);
+    }); 
+    
+
+
 });  
-
-
-   
