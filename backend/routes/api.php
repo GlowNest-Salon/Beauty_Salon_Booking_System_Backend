@@ -114,7 +114,21 @@ Route::middleware('auth:sanctum')->group(function(){
     Route::middleware('permission:delete-customer-tiers')->group(function(){
         Route::delete('/customer-tiers/{id}', [App\Http\Controllers\CustomerTierConttroller::class, 'destroy']);
     }); 
-    
+    Route::middleware('permission:view-customer-memberships')->group(function(){
+        Route::get('/customer-memberships', [App\Http\Controllers\CustomerMemberShipController::class, 'index']);
+    });
+    Route::middleware('permission:create-customer-memberships')->group(function(){
+        Route::post('/customer-memberships', [App\Http\Controllers\CustomerMemberShipController::class, 'store']);
+    });
+    Route::middleware('permission:show-customer-memberships')->group(function(){
+        Route::get('/customer-memberships', [App\Http\Controllers\CustomerMemberShipController::class, 'show']);
+    }); 
+    Route::middleware('permission:update-customer-memberships')->group(function(){
+        Route::put('/customer-memberships/{id}', [App\Http\Controllers\CustomerMemberShipController::class, 'update']);
+    }); 
+    Route::middleware('permission:delete-customer-memberships')->group(function(){
+        Route::delete('/customer-memberships/{id}', [App\Http\Controllers\CustomerMemberShipController::class, 'destroy']);
+    });
 
 
 });  
