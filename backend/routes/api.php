@@ -173,10 +173,30 @@ Route::middleware('auth:sanctum')->group(function(){
     Route::middleware('permission:delete-branches-business-hours')->group(function(){
         Route::delete('/branches-business-hours/{hour}', [App\Http\Controllers\BranchBusinessHourController::class, 'destroy']);
     });
+    // check permission for view staff branches
+    Route::middleware('permission:view-staff-branches')->group(function(){
+        Route::get('/staff-branches', [App\Http\Controllers\StaffBranchController::class, 'index']);
+    });
+    // check permission for create staff branches
+    Route::middleware('permission:create-staff-branches')->group(function(){
+        Route::post('/staff-branches', [App\Http\Controllers\StaffBranchController::class, 'store']);
+    });
+    // check permission for show staff branches
+    Route::middleware('permission:show-staff-branches')->group(function(){
+        Route::get('/staff-branches/{id}', [App\Http\Controllers\StaffBranchController::class, 'show']);
+    });
+    // check permission for update staff branches
+    Route::middleware('permission:update-staff-branches')->group(function(){
+        Route::put('/staff-branches/{id}', [App\Http\Controllers\StaffBranchController::class, 'update']);
+    });
+    // check permission for delete staff branches
+    Route::middleware('permission:delete-staff-branches')->group(function(){
+        Route::delete('/staff-branches/{id}', [App\Http\Controllers\StaffBranchController::class, 'destroy']);
+    });
 
 
 });  
-Route::apiResource('staff-branches', StaffBranchController::class);
+
 
    
 
