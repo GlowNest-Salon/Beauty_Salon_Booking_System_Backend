@@ -1,9 +1,12 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BranchBusinessHourController;
 use App\Http\Controllers\CustomerMemberShipController;
 use App\Http\Controllers\CustomerTierConttroller;
+use App\Http\Controllers\StaffBranchController;
 use App\Http\Controllers\UserPermissionController;
+use App\Models\BranchBusinessHour;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -96,6 +99,25 @@ Route::middleware('auth:sanctum')->group(function(){
     Route::middleware('permission:remove-permissions')->group(function(){
         Route::delete('/users/{userId}/permissions/{permissionId}', [App\Http\Controllers\UserPermissionController::class, 'removePermissionUser']);
     });
+    //check permission for view branches
+    Route::middleware('permission:view-branches')->group(function(){
+        Route::get('/branches', [App\Http\Controllers\BranchController::class, 'index']);
+    });
+    //check permission for create branch 
+    Route::middleware('permission:create-branches')->group(function(){
+        Route::post('/branches', [App\Http\Controllers\BranchController::class, 'store']);
+    });
+    //check permission for update branch
+    Route::middleware('permission:update-branches')->group(function(){
+        Route::put('/branches/{branch}', [App\Http\Controllers\BranchController::class, 'update']);
+
+    });
+    
+    //check permission for delete branch
+    Route::middleware('permission:delete-branches')->group(function(){
+        Route::delete('/branches/{branch}', [App\Http\Controllers\BranchController::class, 'destroy']);
+    });
+
 
      //check permission for view customer tiers
     //check permission for view Permission of user
@@ -129,6 +151,31 @@ Route::middleware('auth:sanctum')->group(function(){
     Route::middleware('permission:delete-customer-memberships')->group(function(){
         Route::delete('/customer-memberships/{id}', [App\Http\Controllers\CustomerMemberShipController::class, 'destroy']);
     });
+    //check permission for view branches
+    Route::middleware('permission:view-branches-business-hours')->group(function(){
+        Route::get('/branches-business-hours', [App\Http\Controllers\BranchBusinessHourController::class, 'index']);
+    });
+    //check permission for create branches business hours
+    Route::middleware('permission:create-branches-business-hours')->group(function(){
+        Route::post('/branches-business-hours', [App\Http\Controllers\BranchBusinessHourController::class, 'store']);
+    });
+    
+    Route::middleware('permission:show-branches-business-hours')->group(function(){
+        Route::get('/branches-business-hours', [App\Http\Controllers\BranchBusinessHourController::class, 'show']);
+    });
+
+//check permission for update branches business hours
+    Route::middleware('permission:update-branches-business-hours')->group(function(){
+        Route::put('/branches-business-hours/{hour}', [App\Http\Controllers\BranchBusinessHourController::class, 'update']);
+    });
+    // check permission for delete branches business hours
+    Route::middleware('permission:delete-branches-business-hours')->group(function(){
+        Route::delete('/branches-business-hours/{hour}', [App\Http\Controllers\BranchBusinessHourController::class, 'destroy']);
+    });
 
 
 });  
+Route::apiResource('staff-branches', StaffBranchController::class);
+
+   
+

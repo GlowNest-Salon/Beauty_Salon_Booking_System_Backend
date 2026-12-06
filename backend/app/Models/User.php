@@ -136,4 +136,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(PromotionUsage::class, 'customer_id');
     }
+    // One user has many staff assignments
+public function staffBranches(): HasMany
+{
+    return $this->hasMany(StaffBranch::class, 'user_id');
+}
 }
