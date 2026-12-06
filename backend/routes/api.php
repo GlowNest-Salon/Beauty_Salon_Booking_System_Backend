@@ -3,7 +3,12 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CustomerMemberShipController;
 use App\Http\Controllers\CustomerTierConttroller;
+use App\Http\Controllers\StaffBreakController;
+use App\Http\Controllers\StaffLeaveController;
+use App\Http\Controllers\StylistController;
+use App\Http\Controllers\StylistServiceController;
 use App\Http\Controllers\UserPermissionController;
+use App\Http\Controllers\WorkingHourController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -97,8 +102,7 @@ Route::middleware('auth:sanctum')->group(function(){
         Route::delete('/users/{userId}/permissions/{permissionId}', [App\Http\Controllers\UserPermissionController::class, 'removePermissionUser']);
     });
 
-     //check permission for view customer tiers
-    //check permission for view Permission of user
+    //check permission for view customer tiers
     Route::middleware('permission:view-customer-tiers')->group(function(){
         Route::get('/customer-tiers', [App\Http\Controllers\CustomerTierConttroller::class, 'index']);
     }); 
@@ -106,7 +110,7 @@ Route::middleware('auth:sanctum')->group(function(){
         Route::post('/customer-tiers', [App\Http\Controllers\CustomerTierConttroller::class, 'store']);
     }); 
     Route::middleware('permission:show-customer-tiers')->group(function(){
-        Route::get('/customer-tiers', [App\Http\Controllers\CustomerTierConttroller::class, 'show']);
+        Route::get('/customer-tiers/{id}', [App\Http\Controllers\CustomerTierConttroller::class, 'show']);
     }); 
     Route::middleware('permission:update-customer-tiers')->group(function(){
         Route::put('/customer-tiers/{id}', [App\Http\Controllers\CustomerTierConttroller::class, 'update']);
@@ -121,7 +125,7 @@ Route::middleware('auth:sanctum')->group(function(){
         Route::post('/customer-memberships', [App\Http\Controllers\CustomerMemberShipController::class, 'store']);
     });
     Route::middleware('permission:show-customer-memberships')->group(function(){
-        Route::get('/customer-memberships', [App\Http\Controllers\CustomerMemberShipController::class, 'show']);
+        Route::get('/customer-memberships/{id}', [App\Http\Controllers\CustomerMemberShipController::class, 'show']);
     }); 
     Route::middleware('permission:update-customer-memberships')->group(function(){
         Route::put('/customer-memberships/{id}', [App\Http\Controllers\CustomerMemberShipController::class, 'update']);
@@ -130,5 +134,98 @@ Route::middleware('auth:sanctum')->group(function(){
         Route::delete('/customer-memberships/{id}', [App\Http\Controllers\CustomerMemberShipController::class, 'destroy']);
     });
 
+    //check permission for view Stylists
+    Route::middleware('permission:view-stylist')->group(function(){
+        Route::get('/stylists', [StylistController::class,'index']);
+    });
+    Route::middleware('permission:create-stylist')->group(function(){
+        Route::post('/stylists', [StylistController::class,'store']);
+    });
+    Route::middleware('permission:show-stylist')->group(function(){
+        Route::get('/stylists/{id}', [StylistController::class,'show']);
+    });
+    Route::middleware('permission:update-stylist')->group(function(){
+        Route::put('/stylists/{id}', [StylistController::class,'update']);
+    });
+    Route::middleware('permission:delete-stylist')->group(function(){
+        Route::delete('/stylists/{id}', [StylistController::class,'destroy']);
+    });
 
-});  
+    //check permission for view Stylist-Services
+    Route::middleware('permission:view-stylist-services')->group(function(){
+        Route::get('/stylist-services', [StylistServiceController::class,'index']);
+    });
+     Route::middleware('permission:create-stylist-services')->group(function(){
+        Route::post('/stylist-services', [StylistServiceController::class,'store']);
+    });
+     Route::middleware('permission:show-stylist-services')->group(function(){
+        Route::get('/stylist-services/{id}', [StylistServiceController::class,'show']);
+    });
+     Route::middleware('permission:update-stylist-services')->group(function(){
+        Route::put('/stylist-services/{id}', [StylistServiceController::class,'update']);
+    });
+     Route::middleware('permission:delete-stylist-services')->group(function(){
+        Route::delete('/stylist-services/{id}', [StylistServiceController::class,'destroy']);
+    });
+
+    //check permission for view Wroking-Hours
+    Route::middleware('permission:view-working-hours')->group(function(){
+        Route::get('/working-hours', [WorkingHourController::class,'index']);
+    });
+    Route::middleware('permission:create-working-hours')->group(function(){
+        Route::post('/working-hours', [WorkingHourController::class,'store']);
+    });
+    Route::middleware('permission:show-working-hours')->group(function(){
+        Route::get('/working-hours/{id}', [WorkingHourController::class,'show']);
+    });
+    Route::middleware('permission:update-working-hours')->group(function(){
+        Route::put('/working-hours/{id}', [WorkingHourController::class,'update']);
+    });
+    Route::middleware('permission:delete-working-hours')->group(function(){
+        Route::delete('/working-hours', [WorkingHourController::class,'destroy']);
+    });
+
+    //check permission for view Staff View
+    Route::middleware('permission:view-staff-breaks')->group(function(){
+        Route::get('/staff-breaks', [StaffBreakController::class,'index']);
+    });
+     Route::middleware('permission:create-staff-breaks')->group(function(){
+        Route::post('/staff-breaks', [StaffBreakController::class,'store']);
+    });
+     Route::middleware('permission:show-staff-breaks')->group(function(){
+        Route::get('/staff-breaks/{id}', [StaffBreakController::class,'show']);
+    });
+     Route::middleware('permission:update-staff-breaks')->group(function(){
+        Route::put('/staff-breaks', [StaffBreakController::class,'update']);
+    });
+     Route::middleware('permission:delete-staff-breaks')->group(function(){
+        Route::get('/staff-breaks/{id}', [StaffBreakController::class,'destroy']);
+    });
+
+    //check permission for view Staff View
+    Route::middleware('permission:view-staff-leaves')->group(function(){
+        Route::get('/staff-leaves', [StaffBreakController::class,'index']);
+    });
+    Route::middleware('permission:create-staff-leaves')->group(function(){
+        Route::post('/staff-leaves', [StaffBreakController::class,'store']);
+    });
+    Route::middleware('permission:show-staff-leaves')->group(function(){
+        Route::get('/staff-leaves/{id}', [StaffBreakController::class,'show']);
+    });
+    Route::middleware('permission:update-staff-leaves')->group(function(){
+        Route::put('/staff-leaves/{id}', [StaffBreakController::class,'update']);
+    });
+    Route::middleware('permission:delete-staff-leaves')->group(function(){
+        Route::delete('/staff-leaves/{id}', [StaffBreakController::class,'destroy']);
+    });
+
+
+
+
+
+
+
+
+
+
+}); 
