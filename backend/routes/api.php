@@ -30,6 +30,7 @@ Route::middleware('auth:sanctum')->group(function(){
     Route::post('/logout', [AuthController::class,'logout']);
     Route::get('/profile',[UserPermissionController::class,'profile']);
     Route::put('/profile',[UserPermissionController::class,'updateProfile']);
+    Route::post('/select-branches', [App\Http\Controllers\AuthController::class, 'selectBranch']);
     
 
 
