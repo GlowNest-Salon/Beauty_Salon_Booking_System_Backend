@@ -31,6 +31,10 @@ class Branch extends Model
     public function branchBusinessHours(): HasMany{
         return $this->hasMany(BranchBusinessHour::class);
     }
+    //one branch has many staffBranches
+    public function staffBranches(){
+        return $this->hasMany(StaffBranch::class,'branch_id');
+    }
 
     // One Branch has Many Service
 
