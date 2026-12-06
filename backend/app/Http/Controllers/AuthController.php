@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Branch;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -18,36 +19,134 @@ class AuthController extends Controller
                 'password' => 'required|string',
             ]);
 
-            $user = User::with('role')->where('email', $validated['email'])->first();
+            // 1. Find User with Role
+            $user = User::with('role')
+                ->where('email', $validated['email'])
+                ->first();
 
+            // 2. Check Credentials
             if (!$user || !Hash::check($validated['password'], $user->password)) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Invalid credentials'
                 ], 401);
             }
-            if (!$user->status == 'active') {
+
+            // 3. Check User Status
+            if ($user->status !== 'active') {
                 return response()->json([
                     'success' => false,
                     'message' => 'User account is inactive'
                 ], 403);
             }
+
+            // 4. Check Role
+            if (!$user->role) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'User has no assigned role'
+                ], 403);
+            }
+
+            // 5. Get Dashboard Type
+            $dashboardType = $user->role->dashboard_type;
+
+            $redirect = null;
+            $branches = [];
+            $activeBranch = null;
+
+            // 6. Determine Dashboard
+            switch ($dashboardType) {
+
+                // Super Admin
+                case 'system':
+
+                    $redirect = 'system-dashboard';
+
+                    $branches = Branch::where('status', 'active')
+                        ->get();
+
+                    break;
+
+                // Admin
+                case 'selection':
+
+                    $branches = $user->branches()
+                        ->where('branches.status', 'active')
+                        ->get();
+
+                    if ($branches->isEmpty()) {
+                        return response()->json([
+                            'success' => false,
+                            'message' => 'You are not assigned to any branch'
+                        ], 403);
+                    }
+
+                    $redirect = 'branch-selection';
+
+                    break;
+
+                // Receptionist, Stylist, and other branch users
+                case 'branch':
+
+                    $branches = $user->branches()
+                        ->where('branches.status', 'active')
+                        ->get();
+
+                    if ($branches->isEmpty()) {
+                        return response()->json([
+                            'success' => false,
+                            'message' => 'You are not assigned to any branch'
+                        ], 403);
+                    }
+
+                    if ($branches->count() === 1) {
+
+                        $activeBranch = $branches->first();
+
+                        $redirect = 'branch-dashboard';
+
+                    } else {
+
+                        $redirect = 'branch-selection';
+
+                    }
+
+                    break;
+
+                default:
+
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Invalid dashboard configuration'
+                    ], 403);
+            }
+
+            // 7. Generate Token
             $token = $user->createToken('auth_token')->plainTextToken;
+
+            // 8. Return Response
             return response()->json([
                 'success' => true,
                 'message' => 'Login successful',
                 'access_token' => $token,
                 'token_type' => 'Bearer',
+                'redirect' => $redirect,
+                'active_branch' => $activeBranch,
+                'available_branches' => $branches,
                 'user' => $user
             ], 200);
 
         } catch (\Illuminate\Validation\ValidationException $e) {
+
             return response()->json([
                 'success' => false,
                 'message' => 'Invalid input',
-                'error' => $e->getMessage()
+                'errors' => $e->errors()
             ], 422);
+
         } catch (\Exception $e) {
+
             return response()->json([
                 'success' => false,
                 'message' => 'Login failed',
@@ -131,6 +230,103 @@ class AuthController extends Controller
             ], 500);
         }
     }
-  
 
+
+    public function selectBranch(Request $request)
+    {
+        try {
+
+            // 1. Validate Request
+            $validated = $request->validate([
+                'branch_id' => 'required|integer|exists:branches,id',
+                'password' => 'required|string',
+            ]);
+
+            // 2. Get Authenticated User
+            $user = $request->user();
+
+            // 3. Check User Role
+            if (!$user->role) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'User has no assigned role'
+                ], 403);
+            }
+
+            // 4. Confirm Password
+            if (!Hash::check($validated['password'], $user->password)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Invalid password'
+                ], 401);
+            }
+
+            // 5. Check Branch Access
+            if ($user->role->dashboard_type === 'system') {
+
+                // Super Admin can access all active branches
+                $branch = Branch::where('id', $validated['branch_id'])
+                    ->where('status', 'active')
+                    ->first();
+
+            } else {
+
+                // Normal users can access assigned branches only
+                $branch = $user->branches()
+                    ->where('branches.id', $validated['branch_id'])
+                    ->where('branches.status', 'active')
+                    ->first();
+            }
+
+            // 6. Verify Branch
+            if (!$branch) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'You do not have access to this branch'
+                ], 403);
+            }
+
+            // 7. Store Active Branch in Current Token
+            $token = $user->currentAccessToken();
+
+            if (!$token || !method_exists($token, 'forceFill')) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Invalid authentication token'
+                ], 401);
+            }
+
+            $token->forceFill([
+                'abilities' => [
+                    'branch:' . $branch->id
+                ]
+            ])->save();
+
+            // 8. Return Response
+            return response()->json([
+                'success' => true,
+                'message' => 'Branch selected successfully',
+                'redirect' => 'branch-dashboard',
+
+                'active_branch' => [
+                    'id' => $branch->id,
+                    'name' => $branch->name,
+                    'code' => $branch->code,
+                ]
+
+            ], 200);
+
+        } catch (\Illuminate\Validation\ValidationException $e) {
+
+            throw $e;
+
+        } catch (\Exception $e) {
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to select branch',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    }
 }
