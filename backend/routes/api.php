@@ -21,6 +21,7 @@ use App\Http\Controllers\StylistServiceController;
 use App\Http\Controllers\WorkingHourController;
 use App\Http\Controllers\StaffBreakController;
 use App\Http\Controllers\StaffLeaveController;
+use App\Http\Controllers\ServiceCategoryController;
 
 
 /*
@@ -183,6 +184,31 @@ Route::middleware('auth:sanctum')->group(function () {
         ]);
     });
 
+
+    // // =================================================
+    // // Service Category Management
+    // // =================================================
+    // // Keep each action under its own permission, following the existing convention.
+    // Route::middleware('permission:view-service-categories')->group(function () {
+    //     Route::get('/servicecategories', [ServiceCategoryController::class, 'index']);
+    // });
+
+    // Route::middleware('permission:show-service-categories')->group(function () {
+    //     Route::get('/servicecategories/{serviceCategory}', [ServiceCategoryController::class, 'show']);
+    // });
+
+    // Route::middleware('permission:create-service-categories')->group(function () {
+    //     Route::post('/servicecategories', [ServiceCategoryController::class, 'store']);
+    // });
+
+    // Route::middleware('permission:update-service-categories')->group(function () {
+    //     Route::put('/servicecategories/{serviceCategory}', [ServiceCategoryController::class, 'update']);
+    //     Route::patch('/servicecategories/{serviceCategory}', [ServiceCategoryController::class, 'update']);
+    // });
+
+    // Route::middleware('permission:delete-service-categories')->group(function () {
+    //     Route::delete('/servicecategories/{serviceCategory}', [ServiceCategoryController::class, 'destroy']);
+    // });
 
     // =================================================
     // Branch Management
@@ -535,3 +561,4 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
 });
+Route::apiResource('servicecategories', ServiceCategoryController::class)->only(['index', 'show', 'store', 'update', 'destroy']);
