@@ -11,11 +11,13 @@ use App\Http\Controllers\UserPermissionController;
 
 use App\Http\Controllers\BranchController;
 use App\Http\Controllers\BranchBusinessHourController;
+use App\Http\Controllers\BranchPackageController;
 use App\Http\Controllers\StaffBranchController;
 
 use App\Http\Controllers\CustomerMemberShipController;
 use App\Http\Controllers\CustomerTierConttroller;
-
+use App\Http\Controllers\CustomPackageController;
+use App\Http\Controllers\SalonPackageController;
 use App\Http\Controllers\StylistController;
 use App\Http\Controllers\StylistServiceController;
 use App\Http\Controllers\WorkingHourController;
@@ -44,14 +46,12 @@ Route::prefix('auth')->group(function () {
         App\Http\Controllers\GoogleAuthController::class,
         'redirectToGoogle'
     ]);
-
 });
 
 
 // =====================================================
 // Authenticated Routes
 // =====================================================
-
 Route::middleware('auth:sanctum')->group(function () {
 
     // Authentication
@@ -534,4 +534,145 @@ Route::middleware('auth:sanctum')->group(function () {
         ]);
     });
 
+    // =================================================
+    // SALON PACKAGE MANAGEMENT (ADMIN CUSTOM)
+    // =================================================
+
+    Route::middleware('permission:view-salon-packages')->group(function () {
+        Route::get('/admin/salon-packages', [
+            SalonPackageController::class,
+            'index'
+        ]);
+
+        Route::get('/admin/salon-packages/shared', [
+            SalonPackageController::class,
+            'sharedPackages'
+        ]);
+
+        // Price Preview
+        Route::post('/admin/salon-packages/price-preview', [
+            SalonPackageController::class,
+            'pricePreview'
+        ]);
+    });
+
+    Route::middleware('permission:create-salon-packages')->group(function () {
+        Route::post('/admin/salon-packages', [
+            SalonPackageController::class,
+            'store'
+        ]);
+    });
+
+    Route::middleware('permission:show-salon-packages')->group(function () {
+        Route::get('/admin/salon-packages/{id}', [
+            SalonPackageController::class,
+            'show'
+        ]);
+    });
+
+    Route::middleware('permission:update-salon-packages')->group(function () {
+        Route::put('/admin/salon-packages/{id}', [
+                SalonPackageController::class,
+                'update'
+            ]);
+    });
+
+    Route::middleware('permission:delete-salon-packages')->group(function () {
+        Route::delete('/admin/salon-packages/{id}', [
+            SalonPackageController::class,
+            'destroy'
+        ]);
+    });
+
+    // =========================================
+    // Branch Package Management (Admin)
+    // =========================================
+
+    Route::middleware('permission:view-branch-packages')->group(function () {
+        Route::get('/admin/branch-packages', [
+            BranchPackageController::class,
+            'index'
+        ]);
+    });
+
+    Route::middleware('permission:create-branch-packages')->group(function () {
+        Route::post('/admin/branch-packages', [
+            BranchPackageController::class,
+            'store'
+        ]);
+    });
+
+    Route::middleware('permission:show-branch-packages')->group(function () {
+        Route::get('/admin/branch-packages/{id}', [
+            BranchPackageController::class,
+            'show'
+        ]);
+    });
+
+    Route::middleware('permission:update-branch-packages')->group(function () {
+        Route::put('/admin/branch-packages/{id}', [
+            BranchPackageController::class,
+            'update'
+        ]);
+    });
+
+    Route::middleware('permission:delete-branch-packages')->group(function () {
+        Route::delete('/admin/branch-packages/{id}', [
+            BranchPackageController::class,
+            'destroy'
+        ]);
+    });
+
+    // ========================================
+    // Custom Package Management (Customer)
+    // ========================================
+    Route::middleware('permission:view-custom-packages')->group(function () {
+        Route::get('/custom-packages', [
+            CustomPackageController::class,
+            'index'
+        ]);
+    });
+
+    Route::middleware('permission:create-custom-packages')->group(function () {
+        Route::post('/custom-packages', [
+            CustomPackageController::class,
+            'store'
+        ]);
+    });
+
+    Route::middleware('permission:show-custom-packages')->group(function () {
+        Route::get('/custom-packages/{id}', [
+            CustomPackageController::class,
+            'show'
+        ]);
+    });
+
+    Route::middleware('permission:update-custom-packages')->group(function () {
+        Route::put('/custom-packages/{id}', [
+            CustomPackageController::class,
+            'update'
+        ]);
+    });
+
+    Route::middleware('permission:delete-custom-packages')->group(function () {
+        Route::delete('/custom-packages/{id}', [
+            CustomPackageController::class,
+            'destroy'
+        ]);
+    });
+
+
 });
+
+// ================================
+// Public Salon Package Browsing
+// ================================
+Route::get('/salon-packages', [
+    SalonPackageController::class,
+    'availablePackages'
+]);
+
+Route::get('/salon-packages/{id}', [
+    SalonPackageController::class,
+    'showAvailablePackage'
+]);
