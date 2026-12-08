@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\BranchServiceController;
 use Illuminate\Support\Facades\Route;
 
 use App\Http\Controllers\AuthController;
@@ -232,7 +233,17 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('permission:delete-services')->group(function () {
         Route::delete('/services/{service}', [ServiceController::class, 'destroy']);
     });
-
+// branchsersvice
+   Route::middleware('permission:view-branch-services')->group(function () {
+        Route::get('/branch-services', [BranchServiceController::class, 'index']);
+    });
+    Route::middleware('permission:show-branch-services')->group(function () {
+        Route::get('/branch-services/{branchService}', [BranchServiceController::class, 'show']);
+    });
+    Route::middleware('permission:create-branch-services')->group(function () {
+        Route::post('/branch-services', [BranchServiceController::class, 'store']);
+    });
+    
     // =================================================
     // Branch Management
     // =================================================
