@@ -60,6 +60,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/select-branches', [AuthController::class, 'selectBranch']);
     //sideBar Dynamic
     Route::get('/me', [AuthController::class, 'me']);
+    Route::get('/sidebar', [App\Http\Controllers\MenuController::class, 'sidebar']);
 
 
     // =================================================
@@ -534,6 +535,26 @@ Route::middleware('auth:sanctum')->group(function () {
             StaffLeaveController::class,
             'destroy'
         ]);
+    });
+
+
+
+    //check if user can manage menu and permissions
+
+    Route::middleware('permission:view-menus')->group(function () {
+        Route::get('/menus', [App\Http\Controllers\MenuController::class, 'index']);
+    });
+    Route::middleware('permission:create-menus')->group(function () {
+        Route::post('/menus', [App\Http\Controllers\MenuController::class, 'store']);
+    });
+    Route::middleware('permission:view-menus')->group(function () {
+        Route::get('/menus/{id}', [App\Http\Controllers\MenuController::class, 'show']);
+    });
+    Route::middleware('permission:update-menus')->group(function () {
+        Route::put('/menus/{id}', [App\Http\Controllers\MenuController::class, 'update']);
+    });
+    Route::middleware('permission:delete-menus')->group(function () {
+        Route::delete('/menus/{id}', [App\Http\Controllers\MenuController::class, 'destroy']);
     });
 
 });

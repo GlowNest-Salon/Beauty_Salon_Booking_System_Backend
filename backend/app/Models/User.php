@@ -62,12 +62,15 @@ class User extends Authenticatable
             'permission_id'
         )->withPivot('type');
     }
+    public function isSuperAdmin():bool{
+        return $this->role?->slug === 'super-admin';
+    }
 
     // Check User Permission
     public function hasPermission(string $permission): bool
     {
         // 1. Super Admin can access all permissions
-        if ($this->role && $this->role->slug === 'super-admin') {
+        if ($this->isSuperAdmin()) {
             return true;
         }
 
