@@ -14,6 +14,11 @@ class SalonPackageService extends Model
     protected $fillable = [
         'salon_package_id',
         'service_id',
+        'sequence_order',
+    ];
+
+    protected $casts = [
+        'sequence_order' => 'integer'
     ];
 
     // Package service belongs to Salon Package

@@ -19,6 +19,7 @@ class SalonPackage extends Model
         'name',
         'description',
         'package_type',
+        'sequence_type',
         'is_active',
         'is_shareable'
     ];
@@ -37,7 +38,9 @@ class SalonPackage extends Model
     // Package has many package service
     public function packageServices(): HasMany
     {
-        return $this->hasMany(SalonPackageService::class, 'salon_package_id');
+        return $this->hasMany(SalonPackageService::class, 'salon_package_id')
+                    ->orderBy('sequence_order')
+                    ->orderBy('id');
     }
 
     // Package belongs to many Services
@@ -48,7 +51,10 @@ class SalonPackage extends Model
             'salon_package_services',
             'salon_package_id',
             'service_id'
-        )->withTimestamps();
+        )->withPivot('sequence_order')
+        ->withTimestamps()
+        ->orderByPivot('sequence_order')
+        ->orderByPivot('id');
     }
 
     // Salon package has many branch assignments
