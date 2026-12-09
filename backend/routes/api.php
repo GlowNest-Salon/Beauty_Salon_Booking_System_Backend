@@ -22,9 +22,6 @@ use App\Http\Controllers\WorkingHourController;
 use App\Http\Controllers\StaffBreakController;
 use App\Http\Controllers\StaffLeaveController;
 
-use App\Http\Controllers\PaymentController;
-use App\Http\Controllers\PaymentMethodController;
-
 
 /*
 |--------------------------------------------------------------------------
@@ -537,47 +534,4 @@ Route::middleware('auth:sanctum')->group(function () {
         ]);
     });
 
-
-    // =================================================
-    // Payment Management
-    // =================================================
-
-    // Payment Methods
-    Route::middleware('permission:view-payments')->group(function () {
-        Route::get('/payment-methods', [PaymentMethodController::class, 'index']);
-        Route::get('/payment-methods/{paymentMethod}', [PaymentMethodController::class, 'show']);
-    });
-
-    Route::middleware('permission:create-payments')->group(function () {
-        Route::post('/payment-methods', [PaymentMethodController::class, 'store']);
-    });
-
-    Route::middleware('permission:update-payments')->group(function () {
-        Route::put('/payment-methods/{paymentMethod}', [PaymentMethodController::class, 'update']);
-    });
-
-    Route::middleware('permission:delete-payments')->group(function () {
-        Route::delete('/payment-methods/{paymentMethod}', [PaymentMethodController::class, 'destroy']);
-    });
-
-
-    // Payments
-    Route::middleware('permission:view-payments')->group(function () {
-        Route::get('/payments', [PaymentController::class, 'index']);
-        Route::get('/payments/summary', [PaymentController::class, 'summary']);
-        Route::get('/payments/{payment}', [PaymentController::class, 'show']);
-    });
-
-    Route::middleware('permission:create-payments')->group(function () {
-        Route::post('/payments', [PaymentController::class, 'store']);
-    });
-
-    Route::middleware('permission:update-payments')->group(function () {
-        Route::put('/payments/{payment}', [PaymentController::class, 'update']);
-        Route::post('/payments/{payment}/refund', [PaymentController::class, 'refund']);
-    });
-
-    Route::middleware('permission:delete-payments')->group(function () {
-        Route::delete('/payments/{payment}', [PaymentController::class, 'destroy']);
-    });
 });
