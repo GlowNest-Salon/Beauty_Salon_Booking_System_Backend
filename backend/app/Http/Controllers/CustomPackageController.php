@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Branch;
 use App\Models\BranchService;
 use App\Models\SalonPackage;
 use App\Models\Service;
@@ -14,6 +13,10 @@ use Illuminate\Validation\Rule;
 
 class CustomPackageController extends Controller
 {
+    private const RELATIONS = ['packageServices.service'];
+    private const DEFAULT_NAME = 'Custom Package';
+    private const DEFAULT_SEQUENCE_TYPE = 'fixed';
+
     /**
      * Display customer's own custom packages.
      */
@@ -24,11 +27,16 @@ class CustomPackageController extends Controller
         ]);
 
         $packages = $this->customPackages($request)
-            ->with('packageServices.service')
-            ->latest()->orderByDesc('id')->get();
+            ->with(self::RELATIONS)
+            ->latest()
+            ->orderByDesc('id')
+            ->get();
 
         if (isset($validated['branch_id'])) {
-            $this->addBranchPricing($packages, (int) $validated['branch_id']);
+            $this->addBranchPricing(
+                $packages,
+                (int) $validated['branch_id']
+            );
         }
 
         return response()->json([
@@ -43,38 +51,49 @@ class CustomPackageController extends Controller
      */
     public function store(Request $request)
     {
+        abort_unless($request->user(), 401);
+
         $validated = $request->validate([
             'name' => 'nullable|string|max:150',
             'description' => 'nullable|string|max:255',
             'service_ids' => 'required|array|min:1|max:10',
+
             'service_ids.*' => [
                 'bail',
                 'required',
                 'integer',
                 'distinct',
-                Rule::exists('services', 'id')->where('status', 'active'),
+                Rule::exists('services', 'id')
+                    ->where('status', 'active'),
             ],
+
+            // Prevent client-controlled package configuration.
             'created_by' => 'missing',
             'package_type' => 'missing',
+            'sequence_type' => 'missing',
+            'sequence_order' => 'missing',
             'price' => 'missing',
             'is_active' => 'missing',
-
-            // Prevent branch ownership and sharing.
             'owner_branch_id' => 'missing',
             'is_shareable' => 'missing',
+
+            // Stylist selection belongs to appointment booking.
+            'stylist_id' => 'missing',
+            'stylist_assignments' => 'missing',
         ]);
 
         return DB::transaction(function () use ($request, $validated) {
-            $serviceIds = $validated['service_ids'];
+
+            $serviceIds = array_values($validated['service_ids']);
 
             // Recheck active services while holding row locks.
-            $services = Service::whereIn('id', $serviceIds)
+            $activeIds = Service::whereIn('id', $serviceIds)
                 ->where('status', 'active')
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->pluck('id');
 
-            if ($services->count() !== count($serviceIds)) {
+            if ($activeIds->count() !== count($serviceIds)) {
                 return response()->json([
                     'success' => false,
                     'message' => 'One or more selected services are unavailable.',
@@ -85,25 +104,29 @@ class CustomPackageController extends Controller
             $package = SalonPackage::create([
                 'created_by' => $request->user()->id,
                 'owner_branch_id' => null,
-                'name' => $validated['name'] ?? 'Custom Package',
+                'name' => $validated['name'] ?? self::DEFAULT_NAME,
                 'description' => $validated['description'] ?? null,
                 'package_type' => 'custom_package',
+                'sequence_type' => self::DEFAULT_SEQUENCE_TYPE,
                 'is_active' => true,
                 'is_shareable' => false,
             ]);
 
-            $package->services()->attach($serviceIds);
+            // Generate the customer's proposed service order.
+            $package->services()->attach(
+                $this->buildServiceMappings($serviceIds)
+            );
 
             return response()->json([
                 'success' => true,
                 'message' => 'Custom package created successfully',
-                'data' => $package->load('packageServices.service'),
+                'data' => $package->load(self::RELATIONS),
             ], 201);
         });
     }
 
     /**
-     * Display customer's own custom package.
+     * Update customer's own custom package.
      */
     public function update(Request $request, string $id)
     {
@@ -113,12 +136,16 @@ class CustomPackageController extends Controller
 
             // Prevent modification of protected fields.
             'service_ids' => 'missing',
+            'sequence_type' => 'missing',
+            'sequence_order' => 'missing',
             'created_by' => 'missing',
             'package_type' => 'missing',
             'price' => 'missing',
             'is_active' => 'missing',
             'owner_branch_id' => 'missing',
             'is_shareable' => 'missing',
+            'stylist_id' => 'missing',
+            'stylist_assignments' => 'missing',
         ]);
 
         if (empty($validated)) {
@@ -144,7 +171,8 @@ class CustomPackageController extends Controller
 
             // Restore the default name when null is provided.
             if (array_key_exists('name', $validated)) {
-                $validated['name'] = $validated['name'] ?? 'Custom Package';
+                $validated['name'] = $validated['name']
+                    ?? self::DEFAULT_NAME;
             }
 
             $package->update($validated);
@@ -152,7 +180,7 @@ class CustomPackageController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Custom package updated successfully',
-                'data' => $package->load('packageServices.service'),
+                'data' => $package->load(self::RELATIONS),
             ], 200);
         });
     }
@@ -164,7 +192,6 @@ class CustomPackageController extends Controller
     {
         return DB::transaction(function () use ($request, $id) {
 
-            // Find and lock customer's own custom package
             $package = $this->customPackages($request)
                 ->lockForUpdate()
                 ->find($id);
@@ -176,7 +203,6 @@ class CustomPackageController extends Controller
                 ], 404);
             }
 
-            // Soft delete the package
             if (!$package->delete()) {
                 return response()->json([
                     'success' => false,
@@ -191,58 +217,147 @@ class CustomPackageController extends Controller
         });
     }
 
-    // Restrict every package query to the authenticated owner.
+    /**
+     * Restrict package queries to the authenticated owner.
+     */
     private function customPackages(Request $request): Builder
     {
+        abort_unless($request->user(), 401);
+
         return SalonPackage::where('package_type', 'custom_package')
             ->where('created_by', $request->user()->id);
     }
 
-    // Load branch prices once for the entire collection.
-    private function addBranchPricing(Collection $packages, int $branchId): void
+    /**
+     * Build fixed service mappings from the requested order.
+     */
+    private function buildServiceMappings(array $serviceIds): array
     {
-        $serviceIds = $packages->filter(fn($package) => $package->is_active)
-            ->flatMap(fn($package) => $package->packageServices->pluck('service_id'))
-            ->unique()->values()->all();
+        $mappings = [];
 
-        $prices = collect();
-
-        if ($serviceIds && Branch::whereKey($branchId)->where('status', 'active')->exists()) {
-            $prices = BranchService::where('branch_id', $branchId)
-                ->whereIn('service_id', $serviceIds)
-                ->where('is_available', true)
-                ->whereHas('service', fn($query) => $query->where('status', 'active'))
-                ->get(['service_id', 'price'])->groupBy('service_id');
+        foreach (array_values($serviceIds) as $index => $serviceId) {
+            $mappings[(int) $serviceId] = [
+                'sequence_order' => $index + 1,
+            ];
         }
 
+        return $mappings;
+    }
+
+    /**
+     * Validate fixed sequence configuration.
+     */
+    private function hasValidServiceSequence(SalonPackage $package): bool
+    {
+        if ($package->sequence_type !== self::DEFAULT_SEQUENCE_TYPE) {
+            return false;
+        }
+
+        $orders = $package->packageServices
+            ->pluck('sequence_order')
+            ->all();
+
+        if (empty($orders)) {
+            return false;
+        }
+
+        sort($orders);
+
+        return $orders === range(1, count($orders));
+    }
+
+    /**
+     * Load branch prices once for the entire collection.
+     */
+    private function addBranchPricing(
+        Collection $packages,
+        int $branchId
+    ): void {
+        // Filter active packages with valid sequence configurations.
+        $eligiblePackages = $packages->filter(
+            fn ($package) => $package->is_active
+                && $this->hasValidServiceSequence($package)
+        );
+
+        $serviceIds = $eligiblePackages
+            ->flatMap(
+                fn ($package) =>
+                    $package->packageServices->pluck('service_id')
+            )
+            ->unique()
+            ->values()
+            ->all();
+
+        $eligiblePackageIds = $eligiblePackages->keyBy('id');
+
+        // Retrieve all eligible service prices in a single batch query.
+        $prices = empty($serviceIds)
+            ? collect()
+            : BranchService::where('branch_id', $branchId)
+                ->whereIn('service_id', $serviceIds)
+                ->where('is_available', true)
+                ->whereHas(
+                    'branch',
+                    fn ($query) => $query->where('status', 'active')
+                )
+                ->whereHas(
+                    'service',
+                    fn ($query) => $query->where('status', 'active')
+                )
+                ->get(['service_id', 'price'])
+                ->groupBy('service_id');
+
         foreach ($packages as $package) {
-            $total = $package->is_active
-                ? $this->calculateTotal($package->packageServices->pluck('service_id')->all(), $prices)
+
+            $total = $eligiblePackageIds->has($package->id)
+                ? $this->calculateTotal(
+                    $package->packageServices
+                        ->pluck('service_id')
+                        ->all(),
+                    $prices
+                )
                 : null;
 
-            // Response-only attributes; never save these to the package table.
-            $package->setAttribute('branch_id', $branchId);
-            $package->setAttribute('calculated_price', $total === null
-                ? null : number_format($total / 100, 2, '.', ''));
-            $package->setAttribute('is_available_at_branch', $total !== null);
+            // Response-only attributes; do not persist them.
+            $package->forceFill([
+                'branch_id' => $branchId,
+
+                'calculated_price' => $total === null
+                    ? null
+                    : number_format($total / 100, 2, '.', ''),
+
+                'is_available_at_branch' => $total !== null,
+            ]);
         }
     }
 
-    // Calculate in cents without additional database queries.
-    private function calculateTotal(array $serviceIds, Collection $prices): ?int
-    {
-        if (!$serviceIds || count(array_unique($serviceIds)) !== count($serviceIds)) {
+    /**
+     * Calculate service prices in cents without additional queries.
+     */
+    private function calculateTotal(
+        array $serviceIds,
+        Collection $prices
+    ): ?int {
+        if (
+            empty($serviceIds) ||
+            count(array_unique($serviceIds)) !== count($serviceIds)
+        ) {
             return null;
         }
 
         $total = 0;
+
         foreach ($serviceIds as $serviceId) {
+
             $rows = $prices->get($serviceId);
+
+            // Reject missing or duplicate branch service records.
             if (!$rows || $rows->count() !== 1) {
                 return null;
             }
 
             $price = $rows->first()->getRawOriginal('price');
+
             if (!is_numeric($price) || $price < 0) {
                 return null;
             }

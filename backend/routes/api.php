@@ -571,7 +571,7 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     Route::middleware('permission:update-salon-packages')->group(function () {
-        Route::put('/admin/salon-packages/{id}', [
+        Route::match(['put', 'post'], '/admin/salon-packages/{id}', [
                 SalonPackageController::class,
                 'update'
             ]);

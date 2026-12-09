@@ -10,12 +10,17 @@ use App\Models\Service;
 use App\Models\StaffBranch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class BranchPackageController extends Controller
 {
-    private const RELATIONS = ['branch', 'salonPackage.ownerBranch', 'salonPackage.packageServices.service',];
+    private const RELATIONS = [
+        'branch',
+        'salonPackage.ownerBranch',
+        'salonPackage.packageServices.service',
+    ];
     private const PRICE_RULE = 'required|numeric|decimal:0,2|min:0.01|max:99999999.99';
 
     /**
@@ -99,6 +104,19 @@ class BranchPackageController extends Controller
                     'success' => false,
                     'message' => 'Package is already assigned to this branch.',
                 ], 422);
+            }
+
+            // External adoption requires a valid sequence even when disabled.
+            // Enabled assignments validate the sequence inside the availability check.
+            if (!$isAvailable && (int) $package->owner_branch_id !== $branchId) {
+                $mappings = $this->lockedPackageMappings($package);
+
+                if (!$this->hasValidServiceSequence($package, $mappings)) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'The package has an invalid service sequence.',
+                    ], 422);
+                }
             }
 
             // Validate services and price before enabling.
@@ -244,13 +262,14 @@ class BranchPackageController extends Controller
         });
     }
 
-
     // Private Helper Functions
     /**
      * Check whether the authenticated user belongs to a branch.
      */
     private function hasBranchAccess(Request $request, int $branchId): bool
     {
+        abort_unless($request->user(), 401);
+
         return StaffBranch::where('user_id', $request->user()->id)
             ->where('branch_id', $branchId)
             ->exists();
@@ -261,6 +280,8 @@ class BranchPackageController extends Controller
      */
     private function accessibleBranchPackages(Request $request): Builder
     {
+        abort_unless($request->user(), 401);
+
         return BranchPackage::query()
             ->whereIn(
                 'branch_id',
@@ -299,19 +320,61 @@ class BranchPackageController extends Controller
     }
 
     /**
+     * Read current mappings while the parent package is locked.
+     */
+    private function lockedPackageMappings(SalonPackage $package): Collection
+    {
+        return $package->packageServices()
+            ->reorder('id')
+            ->lockForUpdate()
+            ->get(['id', 'service_id', 'sequence_order']);
+    }
+
+    /**
+     * Validate fixed service sequence without additional database queries.
+     */
+    private function hasValidServiceSequence(SalonPackage $package, Collection $mappings): bool 
+    {
+        // Only fixed sequences are supported in Version 1.
+        if ($package->sequence_type !== 'fixed') {
+            return false;
+        }
+
+        // Require at least two distinct services.
+        if (
+            $mappings->count() < 2 ||
+            $mappings->pluck('service_id')->unique()->count()
+            !== $mappings->count()
+        ) {
+            return false;
+        }
+
+        // Retrieve configured sequence positions.
+        $orders = $mappings->pluck('sequence_order')->all();
+
+        // Ensure sequence positions are continuous.
+        sort($orders);
+
+        return $orders === range(1, count($orders));
+    }
+
+    /**
      * Validate branch availability, selected services and package price.
      */
     private function validatePackageAvailability(SalonPackage $package, int $branchId, $price): ?string
     {
-        $serviceIds = $package->packageServices()
-            ->pluck('service_id')
-            ->all();
+        $mappings = $this->lockedPackageMappings($package);
+        $serviceIds = $mappings->pluck('service_id')->all();
 
         $serviceCount = count($serviceIds);
 
         // Require at least two distinct services.
         if ($serviceCount < 2 || count(array_unique($serviceIds)) !== $serviceCount) {
             return 'Package must contain at least two distinct services.';
+        }
+
+        if (!$this->hasValidServiceSequence($package, $mappings)) {
+            return 'The package has an invalid service sequence.';
         }
 
         // Lock selected active services.
@@ -361,9 +424,7 @@ class BranchPackageController extends Controller
             }
             $total += (int) round($servicePrice * 100);
         }
-        $packagePrice = is_numeric($price)
-            ? (int) round($price * 100)
-            : 0;
+        $packagePrice = is_numeric($price) ? (int) round($price * 100) : 0;
 
         // Package price must be lower than the total service price.
         if ($packagePrice <= 0 || $packagePrice >= $total) {
