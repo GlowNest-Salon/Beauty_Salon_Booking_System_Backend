@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\BranchServiceController;
+use App\Http\Controllers\ServiceCategoryController;
+use App\Http\Controllers\ServiceController;
 use Illuminate\Support\Facades\Route;
 
 use App\Http\Controllers\AuthController;
@@ -22,8 +24,6 @@ use App\Http\Controllers\StylistServiceController;
 use App\Http\Controllers\WorkingHourController;
 use App\Http\Controllers\StaffBreakController;
 use App\Http\Controllers\StaffLeaveController;
-use App\Http\Controllers\ServiceCategoryController;
-use App\Http\Controllers\ServiceController;
 
 
 /*
@@ -240,8 +240,16 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('permission:show-branch-services')->group(function () {
         Route::get('/branch-services/{branchService}', [BranchServiceController::class, 'show']);
     });
+
     Route::middleware('permission:create-branch-services')->group(function () {
         Route::post('/branch-services', [BranchServiceController::class, 'store']);
+    });
+    Route::middleware('permission:update-branch-services')->group(function () {
+        Route::put('/branch-services/{branchService}', [BranchServiceController::class, 'update']);
+        Route::patch('/branch-services/{branchService}', [BranchServiceController::class, 'update']);
+    });
+    Route::middleware('permission:delete-branch-services')->group(function () {
+        Route::delete('/branch-services/{branchService}', [BranchServiceController::class, 'destroy']);
     });
     
     // =================================================
