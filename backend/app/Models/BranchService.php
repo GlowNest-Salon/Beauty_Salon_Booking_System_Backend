@@ -18,7 +18,7 @@ class BranchService extends Model
     ];
 
     protected $casts = [
-        'price'=>'decimal',
+        'price'=>'decimal:2',
         'is_available'=>'boolean'
     ];
 
