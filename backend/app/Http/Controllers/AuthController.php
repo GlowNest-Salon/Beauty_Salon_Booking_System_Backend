@@ -56,70 +56,88 @@ class AuthController extends Controller
             $activeBranch = null;
 
             // 6. Determine Dashboard
-            switch ($dashboardType) {
 
-                // Super Admin
-                case 'system':
+            if ($user->role->slug === 'customer') {
 
-                    $redirect = 'system-dashboard';
+                // Customer does not need staff branch assignment
+                $redirect = 'customer-dashboard';
 
-                    $branches = Branch::where('status', 'active')
-                        ->get();
+            }
+            if ($user->role->slug === 'customer') {
 
-                    break;
+                // Get all active branches for customers
+                $branches = Branch::where('status', 'active')
+                    ->select(
+                        'id',
+                        'name',
+                        'code',
+                        'phone',
+                        'email',
+                        'address',
+                        'city'
+                    )
+                    ->get();
 
-                // Admin
-                case 'selection':
+                $redirect = 'customer-dashboard';
 
-                    $branches = $user->branches()
-                        ->where('branches.status', 'active')
-                        ->get();
+            } else {
 
-                    if ($branches->isEmpty()) {
-                        return response()->json([
-                            'success' => false,
-                            'message' => 'You are not assigned to any branch'
-                        ], 403);
-                    }
+                switch ($dashboardType) {
 
-                    $redirect = 'branch-selection';
+                    case 'system':
 
-                    break;
+                        $redirect = 'system-dashboard';
 
-                // Receptionist, Stylist, and other branch users
-                case 'branch':
+                        $branches = Branch::where('status', 'active')->get();
 
-                    $branches = $user->branches()
-                        ->where('branches.status', 'active')
-                        ->get();
+                        break;
 
-                    if ($branches->isEmpty()) {
-                        return response()->json([
-                            'success' => false,
-                            'message' => 'You are not assigned to any branch'
-                        ], 403);
-                    }
+                    case 'selection':
 
-                    if ($branches->count() === 1) {
+                        $branches = $user->branches()
+                            ->where('branches.status', 'active')
+                            ->get();
 
-                        $activeBranch = $branches->first();
-
-                        $redirect = 'branch-dashboard';
-
-                    } else {
+                        if ($branches->isEmpty()) {
+                            return response()->json([
+                                'success' => false,
+                                'message' => 'You are not assigned to any branch'
+                            ], 403);
+                        }
 
                         $redirect = 'branch-selection';
 
-                    }
+                        break;
 
-                    break;
+                    case 'branch':
 
-                default:
+                        $branches = $user->branches()
+                            ->where('branches.status', 'active')
+                            ->get();
 
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Invalid dashboard configuration'
-                    ], 403);
+                        if ($branches->isEmpty()) {
+                            return response()->json([
+                                'success' => false,
+                                'message' => 'You are not assigned to any branch'
+                            ], 403);
+                        }
+
+                        if ($branches->count() === 1) {
+                            $activeBranch = $branches->first();
+                            $redirect = 'branch-dashboard';
+                        } else {
+                            $redirect = 'branch-selection';
+                        }
+
+                        break;
+
+                    default:
+
+                        return response()->json([
+                            'success' => false,
+                            'message' => 'Invalid dashboard configuration'
+                        ], 403);
+                }
             }
 
             // 7. Generate Token
@@ -328,5 +346,5 @@ class AuthController extends Controller
                 'error' => $e->getMessage()
             ], 500);
         }
-    }   
+    }
 }
