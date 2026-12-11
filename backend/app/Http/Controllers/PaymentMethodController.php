@@ -14,12 +14,14 @@ class PaymentMethodController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        // $query = PaymentMethod::query();
-        $query = PaymentMethod::where('status', 'active');
+        $query = PaymentMethod::query();
 
         // Filter by status
         if ($request->filled('status')) {
             $query->where('status', $request->status);
+        } else {
+            // Default: show only active payment methods
+            $query->where('status', 'active');
         }
 
         // Search by name or code
@@ -127,7 +129,7 @@ class PaymentMethodController extends Controller
             ], 422);
         }
 
-        // Soft business delete by changing status
+        // Soft delete by changing status
         $paymentMethod->update([
             'status' => 'inactive',
         ]);

@@ -580,4 +580,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('permission:delete-payments')->group(function () {
         Route::delete('/payments/{payment}', [PaymentController::class, 'destroy']);
     });
+
+    
 });
