@@ -18,6 +18,7 @@ class SalonPackage extends Model
         'owner_branch_id',
         'name',
         'description',
+        'image',
         'package_type',
         'sequence_type',
         'is_active',

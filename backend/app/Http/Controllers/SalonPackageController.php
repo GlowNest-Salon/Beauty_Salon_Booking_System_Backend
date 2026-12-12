@@ -14,6 +14,9 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Storage;
+use RuntimeException;
+use Throwable;
 
 class SalonPackageController extends Controller
 {
@@ -47,6 +50,7 @@ class SalonPackageController extends Controller
             'is_shareable' => 'sometimes|boolean',
             'name' => 'required|string|max:150',
             'description' => 'nullable|string|max:255',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
 
             'sequence_type' => 'required|in:fixed',
             'service_ids' => 'required|array|min:2',
@@ -59,66 +63,97 @@ class SalonPackageController extends Controller
         ]);
 
         $branchId = (int) $validated['owner_branch_id'];
+
         // Verify that the admin has access to the branch.
         $this->authorizeBranch($request, $branchId);
 
-        return DB::transaction(function () use (
-            $request,
-            $validated,
-            $branchId
-        ) {
-            $serviceIds = array_values($validated['service_ids']);
+        // Initialize the optional image path.
+        $newImagePath = null;
 
-            // Recheck and lock active services before creating mappings.
-            $activeIds = $this->lockActiveServiceIds($serviceIds);
+        try {
 
-            if ($activeIds->count() !== count($serviceIds)) {
+            return DB::transaction(function () use (
+                $request,
+                $validated,
+                $branchId,
+                &$newImagePath
+            ) {
+
+                $serviceIds = array_values($validated['service_ids']);
+
+                // Recheck and lock active services before creating mappings.
+                $activeIds = $this->lockActiveServiceIds($serviceIds);
+
+                if ($activeIds->count() !== count($serviceIds)) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'One or more selected services are unavailable.',
+                    ], 422);
+                }
+
+                // Verify services are available at the owner branch.
+                $totals = $this->calculateBranchServiceTotals(
+                    [$branchId],
+                    $serviceIds,
+                    true
+                );
+
+                if (($totals[$branchId] ?? null) === null) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Selected services are unavailable at the owner branch.',
+                    ], 422);
+                }
+
+                // Upload image after all business validations succeed.
+                if ($request->hasFile('image')) {
+                    $newImagePath = $this->storePackageImage($request);
+                }
+
+                // Create the salon package as a draft.
+                $package = SalonPackage::create([
+                    ...Arr::except($validated, ['service_ids', 'image']),
+                    'image' => $newImagePath,
+                    'created_by' => $request->user()->id,
+                    'is_shareable' => $validated['is_shareable'] ?? false,
+                    'package_type' => 'salon_package',
+                    'is_active' => false,
+                ]);
+
+                // Build service mappings based on the sequence type.
+                $mappings = $this->buildServiceMappings(
+                    $serviceIds,
+                    $validated['sequence_type']
+                );
+
+                // Attach selected services with their sequence positions.
+                $package->services()->attach($mappings);
+
                 return response()->json([
-                    'success' => false,
-                    'message' => 'One or more selected services are unavailable.',
-                ], 422);
+                    'success' => true,
+                    'message' => 'Salon package created successfully',
+                    'data' => $this->addServiceLockStatus(
+                        $package->load(self::RELATIONS)
+                    ),
+                ], 201);
+            });
+        } catch (Throwable $e) {
+
+            // Remove the uploaded image if the transaction fails.
+            if ($newImagePath !== null) {
+                try {
+                    if (!Storage::disk('public')->delete($newImagePath)) {
+                        report(new RuntimeException(
+                            'Unable to clean up salon package image.'
+                        ));
+                    }
+                } catch (Throwable $cleanupException) {
+                    report($cleanupException);
+                }
             }
 
-            // Verify the selected services are available at the owner branch.
-            $totals = $this->calculateBranchServiceTotals(
-                [$branchId],
-                $serviceIds,
-                true
-            );
-
-            if (($totals[$branchId] ?? null) === null) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Selected services are unavailable at the owner branch.',
-                ], 422);
-            }
-
-            // Create the salon package as a draft.
-            $package = SalonPackage::create([
-                ...Arr::except($validated, ['service_ids']),
-                'created_by' => $request->user()->id,
-                'is_shareable' => $validated['is_shareable'] ?? false,
-                'package_type' => 'salon_package',
-                'is_active' => false,
-            ]);
-
-            // Build service mappings based on the sequence type.
-            $mappings = $this->buildServiceMappings(
-                $serviceIds,
-                $validated['sequence_type']
-            );
-
-            // Attach selected services with their sequence positions.
-            $package->services()->attach($mappings);
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Salon package created successfully',
-                'data' => $this->addServiceLockStatus(
-                    $package->load(self::RELATIONS)
-                ),
-            ], 201);
-        });
+            throw $e;
+        }
     }
 
     public function show(Request $request, string $id)
@@ -164,6 +199,7 @@ class SalonPackageController extends Controller
         $validated = $request->validate([
             'name' => 'sometimes|required|string|max:150',
             'description' => 'sometimes|nullable|string|max:255',
+            'image' => 'sometimes|required|image|mimes:jpeg,png,jpg,webp|max:2048',
             'is_active' => 'sometimes|boolean',
             'is_shareable' => 'sometimes|boolean',
 
@@ -186,167 +222,241 @@ class SalonPackageController extends Controller
             ], 422);
         }
 
-        return DB::transaction(function () use ($request, $validated, $id) {
+        // Track old and new image paths.
+        $oldImagePath = null;
+        $newImagePath = null;
 
-            // Retrieve and lock the authorized package.
-            $package = $this->ownedPackages($request)->lockForUpdate()->findOrFail($id);
+        try {
 
-            // Read existing mappings once and normalize keys for comparison.
-            $existingMappings = $package->packageServices()
-                ->get(['service_id', 'sequence_order'])
-                ->mapWithKeys(fn ($mapping) => [
-                    (int) $mapping->service_id => [
-                        'sequence_order' => $mapping->sequence_order,
-                    ],
-                ])->all();
-
-            $sequenceType = $validated['sequence_type'] ?? $package->sequence_type;
-            $serviceIds = array_map('intval', array_values(
-                $validated['service_ids'] ?? array_keys($existingMappings)
-            ));
-
-            $newMappings = isset($validated['service_ids'])
-                ? $this->buildServiceMappings($serviceIds, $sequenceType)
-                : $existingMappings;
-
-            ksort($existingMappings);
-            ksort($newMappings);
-
-            // Separate composition changes from sequence-only changes.
-            $servicesChanged = array_keys($existingMappings) !== array_keys($newMappings);
-            $configurationChanged = $sequenceType !== $package->sequence_type
-                || $existingMappings !== $newMappings;
-
-            // Prevent configuration changes after external adoption.
-            if (
-                $configurationChanged && $package->branchPackages()
-                ->where('branch_id', '!=', $package->owner_branch_id)
-                ->exists()
+            $response = DB::transaction(function () use (
+                $request,
+                $validated,
+                $id,
+                &$oldImagePath,
+                &$newImagePath
             ) {
-                return response()->json([
-                    'success' => false,
-                    'error_code' => 'PACKAGE_SERVICES_LOCKED',
-                    'message' => 'Package services and sequence cannot be modified because other branches have adopted this package. Please create a new package.',
-                ], 409);
-            }
 
-            $isPublishing = !$package->is_active && (bool) ($validated['is_active'] ?? false);
+                // Retrieve and lock the authorized package.
+                $package = $this->ownedPackages($request)
+                    ->lockForUpdate()
+                    ->findOrFail($id);
 
-            $willBeActive = (bool) ($validated['is_active'] ?? $package->is_active);
+                // Read existing mappings once and normalize keys for comparison.
+                $existingMappings = $package->packageServices()
+                    ->get(['service_id', 'sequence_order'])
+                    ->mapWithKeys(fn($mapping) => [
+                        (int) $mapping->service_id => [
+                            'sequence_order' => $mapping->sequence_order,
+                        ],
+                    ])->all();
 
-            // Validate the service sequence before activation.
-            if (
-                ($configurationChanged || $willBeActive) &&
-                !$this->hasValidServiceSequence(
-                    $sequenceType,
-                    $newMappings
-                )
-            ) {
-                return response()->json([
-                    'success' => false,
-                    'error_code' => 'INVALID_SERVICE_SEQUENCE',
-                    'message' => 'Please configure a valid service sequence before activating the package.',
-                ], 422);
-            }
+                $sequenceType = $validated['sequence_type']
+                    ?? $package->sequence_type;
 
-            // Validate pricing when composition changes or publishing.
-            if ($servicesChanged || $isPublishing) {
+                $serviceIds = array_map('intval', array_values(
+                    $validated['service_ids']
+                        ?? array_keys($existingMappings)
+                ));
 
-                // Recheck and lock active services.
-                $activeIds = $this->lockActiveServiceIds($serviceIds);
+                $newMappings = isset($validated['service_ids'])
+                    ? $this->buildServiceMappings($serviceIds, $sequenceType)
+                    : $existingMappings;
 
+                ksort($existingMappings);
+                ksort($newMappings);
+
+                // Separate composition changes from sequence-only changes.
+                $servicesChanged = array_keys($existingMappings)
+                    !== array_keys($newMappings);
+
+                $configurationChanged =
+                    $sequenceType !== $package->sequence_type
+                    || $existingMappings !== $newMappings;
+
+                // Prevent configuration changes after external adoption.
                 if (
-                    count($serviceIds) < 2 ||
-                    $activeIds->count() !== count($serviceIds)
+                    $configurationChanged &&
+                    $package->branchPackages()
+                    ->where('branch_id', '!=', $package->owner_branch_id)
+                    ->exists()
                 ) {
                     return response()->json([
                         'success' => false,
-                        'message' => 'The package must contain at least two active services.',
-                    ], 422);
+                        'error_code' => 'PACKAGE_SERVICES_LOCKED',
+                        'message' => 'Package services and sequence cannot be modified because other branches have adopted this package. Please create a new package.',
+                    ], 409);
                 }
 
-                // Retrieve and lock enabled branch assignments.
-                $branches = $package->branchPackages()
-                    ->where('is_available', true)
-                    ->orderBy('branch_id')
-                    ->lockForUpdate()
-                    ->get(['id', 'branch_id', 'price']);
+                $isPublishing = !$package->is_active
+                    && (bool) ($validated['is_active'] ?? false);
 
-                // Require at least one enabled branch before publishing.
-                if ($isPublishing && $branches->isEmpty()) {
+                $willBeActive = (bool) (
+                    $validated['is_active'] ?? $package->is_active
+                );
+
+                // Validate the service sequence before activation.
+                if (
+                    ($configurationChanged || $willBeActive) &&
+                    !$this->hasValidServiceSequence(
+                        $sequenceType,
+                        $newMappings
+                    )
+                ) {
                     return response()->json([
                         'success' => false,
-                        'message' => 'Enable at least one branch assignment before activating the package.',
+                        'error_code' => 'INVALID_SERVICE_SEQUENCE',
+                        'message' => 'Please configure a valid service sequence before activating the package.',
                     ], 422);
                 }
 
-                $ownerId = (int) $package->owner_branch_id;
+                // Validate pricing when composition changes or publishing.
+                if ($servicesChanged || $isPublishing) {
 
-                $branchIds = $branches
-                    ->pluck('branch_id')
-                    ->push($ownerId)
-                    ->unique()
-                    ->values()
-                    ->all();
+                    // Recheck and lock active services.
+                    $activeIds = $this->lockActiveServiceIds($serviceIds);
 
-                // Calculate branch service totals in batches.
-                $totals = $this->calculateBranchServiceTotals($branchIds, $serviceIds, true);
-
-                // Validate services at the owner branch.
-                if (($totals[$ownerId] ?? null) === null) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Package services are unavailable at the owner branch.',
-                    ], 422);
-                }
-
-                // Validate pricing at every enabled branch.
-                foreach ($branches as $branch) {
-
-                    $total = $totals[$branch->branch_id] ?? null;
-
-                    if ($total === null) {
+                    if (
+                        count($serviceIds) < 2 ||
+                        $activeIds->count() !== count($serviceIds)
+                    ) {
                         return response()->json([
                             'success' => false,
-                            'message' => 'Package services are unavailable at an enabled branch.',
-                            'branch_id' => $branch->branch_id,
+                            'message' => 'The package must contain at least two active services.',
                         ], 422);
                     }
 
-                    if (!$this->pricingDetails($branch->price, $total, count($serviceIds))['is_price_valid']) {
+                    // Retrieve and lock enabled branch assignments.
+                    $branches = $package->branchPackages()
+                        ->where('is_available', true)
+                        ->orderBy('branch_id')
+                        ->lockForUpdate()
+                        ->get(['id', 'branch_id', 'price']);
+
+                    // Require at least one enabled branch before publishing.
+                    if ($isPublishing && $branches->isEmpty()) {
                         return response()->json([
                             'success' => false,
-                            'message' => 'Invalid package price at an enabled branch.',
-                            'branch_id' => $branch->branch_id,
-                            'package_price' => $branch->price,
-                            'total_service_price' => $total / 100,
+                            'message' => 'Enable at least one branch assignment before activating the package.',
                         ], 422);
                     }
+
+                    $ownerId = (int) $package->owner_branch_id;
+
+                    $branchIds = $branches
+                        ->pluck('branch_id')
+                        ->push($ownerId)
+                        ->unique()
+                        ->values()
+                        ->all();
+
+                    // Calculate branch service totals in batches.
+                    $totals = $this->calculateBranchServiceTotals(
+                        $branchIds,
+                        $serviceIds,
+                        true
+                    );
+
+                    // Validate services at the owner branch.
+                    if (($totals[$ownerId] ?? null) === null) {
+                        return response()->json([
+                            'success' => false,
+                            'message' => 'Package services are unavailable at the owner branch.',
+                        ], 422);
+                    }
+
+                    // Validate pricing at every enabled branch.
+                    foreach ($branches as $branch) {
+
+                        $total = $totals[$branch->branch_id] ?? null;
+
+                        if ($total === null) {
+                            return response()->json([
+                                'success' => false,
+                                'message' => 'Package services are unavailable at an enabled branch.',
+                                'branch_id' => $branch->branch_id,
+                            ], 422);
+                        }
+
+                        if (!$this->pricingDetails(
+                            $branch->price,
+                            $total,
+                            count($serviceIds)
+                        )['is_price_valid']) {
+                            return response()->json([
+                                'success' => false,
+                                'message' => 'Invalid package price at an enabled branch.',
+                                'branch_id' => $branch->branch_id,
+                                'package_price' => $branch->price,
+                                'total_service_price' => $total / 100,
+                            ], 422);
+                        }
+                    }
                 }
-            }
 
-            $package->update(
-                Arr::except($validated, ['service_ids'])
-            );
+                // Prepare attributes without the uploaded file object.
+                $attributes = Arr::except(
+                    $validated,
+                    ['service_ids', 'image']
+                );
 
-            // Update mappings when package configuration changes.
-            if ($configurationChanged) {
+                // Replace image only after all business validations succeed.
+                if ($request->hasFile('image')) {
 
-                // Clear previous positions to prevent unique index conflicts.
-                $package->packageServices()->update(['sequence_order' => null]);
+                    // Preserve the current image path.
+                    $oldImagePath = $package->image;
 
-                // Synchronize services with their new sequence positions.
-                $package->services()->sync($newMappings);
-            }
+                    // Store the new image.
+                    $newImagePath = $this->storePackageImage($request);
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Salon package updated successfully',
-                'data' => $this->addServiceLockStatus(
-                    $package->load(self::RELATIONS)
-                ),
-            ], 200);
-        });
+                    // Save only the new image path.
+                    $attributes['image'] = $newImagePath;
+                }
+
+                // Update package information.
+                if (!$package->update($attributes)) {
+                    throw new RuntimeException(
+                        'Unable to update salon package.'
+                    );
+                }
+
+                // Update mappings when package configuration changes.
+                if ($configurationChanged) {
+
+                    // Clear previous positions to prevent unique index conflicts.
+                    $package->packageServices()
+                        ->update(['sequence_order' => null]);
+
+                    // Synchronize services with their new sequence positions.
+                    $package->services()->sync($newMappings);
+                }
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Salon package updated successfully',
+                    'data' => $this->addServiceLockStatus(
+                        $package->load(self::RELATIONS)
+                    ),
+                ], 200);
+            });
+        } catch (Throwable $e) {
+
+            // Clean up the new image if the database transaction fails.
+            $this->deletePackageImage($newImagePath);
+
+            throw $e;
+        }
+
+        // Delete the previous image only after a successful transaction.
+        if (
+            $response->getStatusCode() === 200 &&
+            $newImagePath !== null &&
+            $oldImagePath !== null &&
+            $oldImagePath !== $newImagePath
+        ) {
+            $this->deletePackageImage($oldImagePath);
+        }
+
+        return $response;
     }
 
     public function destroy(Request $request, string $id)
@@ -447,7 +557,7 @@ class SalonPackageController extends Controller
 
         // Preserve the requested service order without additional queries.
         $services = collect($serviceIds)
-            ->map(fn ($serviceId) => $servicesById->get($serviceId))
+            ->map(fn($serviceId) => $servicesById->get($serviceId))
             ->filter()->values();
 
         if ($services->count() !== count($serviceIds)) {
@@ -463,7 +573,10 @@ class SalonPackageController extends Controller
             ->orderBy('id')->get(['id', 'name']);
         // Branches were already retrieved above; recheck active status in the price query.
         $prices = $this->branchServicePrices(
-            $branches->pluck('id')->all(), $serviceIds, false, true
+            $branches->pluck('id')->all(),
+            $serviceIds,
+            false,
+            true
         );
 
         return response()->json([
@@ -474,7 +587,8 @@ class SalonPackageController extends Controller
                 'total_duration' => $services->sum('duration'),
                 'branches' => $branches->map(function ($branch) use ($prices, $serviceIds) {
                     $total = $this->sumSelectedServices(
-                        $serviceIds, $prices->get($branch->id, collect())
+                        $serviceIds,
+                        $prices->get($branch->id, collect())
                     );
                     return [
                         'branch_id' => $branch->id,
@@ -632,6 +746,7 @@ class SalonPackageController extends Controller
                 'id',
                 'name',
                 'description',
+                'image',
                 'sequence_type',
             ])
             ->with([
@@ -756,8 +871,7 @@ class SalonPackageController extends Controller
         array $serviceIds,
         bool $lock = false,
         bool $activeBranchesOnly = false
-    ): Collection
-    {
+    ): Collection {
         if (empty($branchIds) || empty($serviceIds)) {
             return collect();
         }
@@ -765,8 +879,9 @@ class SalonPackageController extends Controller
         return BranchService::whereIn('branch_id', $branchIds)
             ->whereIn('service_id', $serviceIds)->where('is_available', true)
             ->whereHas('service', fn($query) => $query->where('status', 'active'))
-            ->when($activeBranchesOnly, fn ($query) => $query->whereHas(
-                'branch', fn ($branch) => $branch->where('status', 'active')
+            ->when($activeBranchesOnly, fn($query) => $query->whereHas(
+                'branch',
+                fn($branch) => $branch->where('status', 'active')
             ))
             ->when($lock, fn($query) => $query
                 ->orderBy('branch_id')->orderBy('service_id')->lockForUpdate())
@@ -843,7 +958,7 @@ class SalonPackageController extends Controller
     }
 
     // Add response-only lock status from already loaded branch assignments.
-    private function addServiceLockStatus(SalonPackage $package): SalonPackage 
+    private function addServiceLockStatus(SalonPackage $package): SalonPackage
     {
         $package->forceFill([
             'services_locked' => $package->branchPackages->contains(
@@ -901,10 +1016,52 @@ class SalonPackageController extends Controller
         return $packages->filter(function ($package) {
             return $this->hasValidServiceSequence(
                 $package->sequence_type,
-                $package->packageServices->map(fn ($mapping) => [
+                $package->packageServices->map(fn($mapping) => [
                     'sequence_order' => $mapping->sequence_order,
                 ])->all()
             );
         })->values();
+    }
+
+    /**
+     * Store the salon package image on the public disk.
+     */
+    private function storePackageImage(Request $request): string
+    {
+        $path = $request->file('image')
+            ->store('salon_packages', 'public');
+
+        if ($path === false) {
+            throw new RuntimeException(
+                'Unable to store the salon package image.'
+            );
+        }
+
+        return $path;
+    }
+
+    /**
+     * Safely delete a salon package image from the public disk.
+     */
+    private function deletePackageImage(?string $path): void
+    {
+        if (empty($path)) {
+            return;
+        }
+
+        try {
+            // Only delete files managed by the salon package module.
+            if (!str_starts_with($path, 'salon_packages/')) {
+                return;
+            }
+
+            if (!Storage::disk('public')->delete($path)) {
+                report(new RuntimeException(
+                    'Unable to delete salon package image.'
+                ));
+            }
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 }
