@@ -20,7 +20,7 @@ class User extends Authenticatable
         'role_id',
         'name',
         'email',
-        'phone',  
+        'phone',
         'password',
         'gender',
         'profile_image',
@@ -137,8 +137,8 @@ class User extends Authenticatable
         return $this->hasMany(PromotionUsage::class, 'customer_id');
     }
     // One user has many staff assignments
-public function staffBranches(): HasMany
-{
-    return $this->hasMany(StaffBranch::class, 'user_id');
-}
+    public function staffBranches(): HasMany
+    {
+        return $this->hasMany(StaffBranch::class, 'user_id');
+    }
 }

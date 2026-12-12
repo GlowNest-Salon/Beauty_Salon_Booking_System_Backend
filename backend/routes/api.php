@@ -37,9 +37,8 @@ use App\Http\Controllers\StaffLeaveController;
 Route::prefix('auth')->group(function () {
 
     Route::post('/register', [AuthController::class, 'register']);
-
+    Route::post('/verify-otp',[AuthController::class, 'verifyOtp']);
     Route::post('/login', [AuthController::class, 'login']);
-
     Route::post('/google', [
         App\Http\Controllers\GoogleAuthController::class,
         'redirectToGoogle'
