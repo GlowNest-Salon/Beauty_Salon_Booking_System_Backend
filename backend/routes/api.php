@@ -66,6 +66,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
 
     Route::post('/select-branches', [AuthController::class, 'selectBranch']);
+    //sideBar Dynamic
+    Route::get('/me', [AuthController::class, 'me']);
+    Route::get('/sidebar', [App\Http\Controllers\MenuController::class, 'sidebar']);
 
 
     // =================================================

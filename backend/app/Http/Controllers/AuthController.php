@@ -328,5 +328,50 @@ class AuthController extends Controller
                 'error' => $e->getMessage()
             ], 500);
         }
-    }   
+    }
+    public function me(Request $request)
+    {
+        try {
+            $user = $request->user()->load('role');
+
+            // Get all available permissions
+            $allPermissions = \App\Models\Permission::all();
+
+            // Get effective permissions
+            $permissions = $allPermissions
+                ->filter(function ($permission) use ($user) {
+                    return $user->hasPermission($permission->slug);
+                })
+                ->pluck('slug')
+                ->values();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'User information retrieved successfully',
+
+                'data' => [
+                    'user' => [
+                        'id' => $user->id,
+                        'name' => $user->name,
+                        'email' => $user->email,
+                        'phone' => $user->phone,
+                        'profile_image' => $user->profile_image,
+                        'role' => $user->role?->name,
+                        'role_slug' => $user->role?->slug,
+                    ],
+
+                    'permissions' => $permissions,
+                ]
+
+            ], 200);
+
+        } catch (\Exception $e) {
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to get user information',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    }
 }

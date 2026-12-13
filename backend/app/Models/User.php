@@ -20,7 +20,7 @@ class User extends Authenticatable
         'role_id',
         'name',
         'email',
-        'phone',  
+        'phone',
         'password',
         'gender',
         'profile_image',
@@ -62,12 +62,15 @@ class User extends Authenticatable
             'permission_id'
         )->withPivot('type');
     }
+    public function isSuperAdmin():bool{
+        return $this->role?->slug === 'super-admin';
+    }
 
     // Check User Permission
     public function hasPermission(string $permission): bool
     {
         // 1. Super Admin can access all permissions
-        if ($this->role && $this->role->slug === 'super-admin') {
+        if ($this->isSuperAdmin()) {
             return true;
         }
 
@@ -137,8 +140,14 @@ class User extends Authenticatable
         return $this->hasMany(PromotionUsage::class, 'customer_id');
     }
     // One user has many staff assignments
-public function staffBranches(): HasMany
-{
-    return $this->hasMany(StaffBranch::class, 'user_id');
-}
+    public function staffBranches(): HasMany
+    {
+        return $this->hasMany(StaffBranch::class, 'user_id');
+    }
+
+    public function userPermissions()
+    {
+        return $this->hasMany(UserPermission::class, 'user_id');
+    }
+
 }

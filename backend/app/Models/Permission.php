@@ -39,4 +39,13 @@ class Permission extends Model
             'permission_id'
         )->withPivot('type');
     }
+    public function menus(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            Menu::class,
+            'menu_permissions',
+            'permission_id',
+            'menu_id'
+        )->withTimestamps();
+    }
 }
