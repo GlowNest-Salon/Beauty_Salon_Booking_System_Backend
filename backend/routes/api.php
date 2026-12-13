@@ -20,6 +20,7 @@ use App\Http\Controllers\StaffBranchController;
 use App\Http\Controllers\CustomerMemberShipController;
 use App\Http\Controllers\CustomerTierConttroller;
 use App\Http\Controllers\CustomPackageController;
+use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\SalonPackageController;
 use App\Http\Controllers\StylistController;
 use App\Http\Controllers\StylistServiceController;
@@ -740,21 +741,20 @@ Route::get('/salon-packages', [
     'availablePackages'
 ]);
 
-<<<<<<< HEAD
+
 Route::get('/salon-packages/{id}', [
     SalonPackageController::class,
     'showAvailablePackage'
 ]);
-=======
-    Route::middleware('permission:update-payments')->group(function () {
-        Route::put('/payments/{payment}', [PaymentController::class, 'update']);
-        Route::post('/payments/{payment}/refund', [PaymentController::class, 'refund']);
-    });
-
-    Route::middleware('permission:delete-payments')->group(function () {
-        Route::delete('/payments/{payment}', [PaymentController::class, 'destroy']);
-    });
-
-    
+Route::middleware('permission:update-payments')->group(function () {
+    Route::put('/payments/{payment}', [PaymentController::class, 'update']);
+    Route::post('/payments/{payment}/refund', [PaymentController::class, 'refund']);
 });
->>>>>>> origin/PaymentManagement
+
+Route::middleware('permission:delete-payments')->group(function () {
+    Route::delete('/payments/{payment}', [PaymentController::class, 'destroy']);
+});
+
+
+
+
