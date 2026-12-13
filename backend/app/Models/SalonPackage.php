@@ -66,7 +66,7 @@ class SalonPackage extends Model
 
     public function appointments(): HasMany
     {
-        return $this->hasMany(Appointment::class, 'package_id');
+        return $this->hasMany(Appointment::class, 'salon_package_id');
     }
 
     /**

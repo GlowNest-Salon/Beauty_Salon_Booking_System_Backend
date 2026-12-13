@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AppointmentController;
 use Illuminate\Support\Facades\Route;
 
 use App\Http\Controllers\AuthController;
@@ -587,7 +588,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // =========================================
     // Branch Package Management (Admin)
     // =========================================
-
+    
     Route::middleware('permission:view-branch-packages')->group(function () {
         Route::get('/admin/branch-packages', [
             BranchPackageController::class,
@@ -659,6 +660,88 @@ Route::middleware('auth:sanctum')->group(function () {
             CustomPackageController::class,
             'destroy'
         ]);
+    });
+
+    // =================================================
+    // Appointment Management (Admin / Receptionist)
+    // =================================================
+    Route::middleware('permission:view-appointment')->group(function () {
+        Route::get('/appointments', [
+            AppointmentController::class,
+            'index'
+        ]);
+    });
+
+    Route::middleware('permission:view-archived-appointment')->group(function () {
+        Route::get('/appointments/archived', [
+            AppointmentController::class,
+            'archived'
+        ]);
+    });
+
+    Route::middleware('permission:show-appointment')->group(function () {
+        Route::get('/appointments/{appointment}', [
+            AppointmentController::class,
+            'show'
+        ])->whereNumber('appointment');
+    });
+
+    Route::middleware('permission:update-appointment')->group(function () {
+        Route::patch('/appointments/{id}', [
+            AppointmentController::class,
+            'update'
+        ])->whereNumber('id');
+    });
+
+    Route::middleware('permission:delete-appointment')->group(function () {
+        Route::delete('/appointments/{appointment}', [
+            AppointmentController::class,
+            'destroy'
+        ])->whereNumber('appointment');
+    });
+
+    Route::middleware('permission:restore-appointment')->group(function () {
+        Route::patch('/appointments/{id}/restore', [
+            AppointmentController::class,
+            'restore'
+        ])->whereNumber('id');
+    });
+
+    // =================================
+    // Appointment Booking (Customer)
+    // =================================
+    Route::post('/appointments', [
+        AppointmentController::class, 'store'
+    ]);
+
+    Route::get('/my-appointments', [
+        AppointmentController::class, 'myAppointments'
+    ]);
+
+    Route::get('/my-appointments/{appointment}', [
+        AppointmentController::class, 'showMyAppointment'
+    ])->whereNumber('appointment');
+
+    Route::patch('/my-appointments/{id}/notes', [
+        AppointmentController::class, 'updateMyNotes',
+    ])->whereNumber('id');
+
+
+    // =================================================
+    // Assigned Appointment Management (Stylist)
+    // =================================================
+    Route::middleware('permission:view-assigned-appointments')->group(function () {
+        Route::get('/assigned-appointments', [
+            AppointmentController::class,
+            'assignedAppointments'
+        ]);
+    });
+
+    Route::middleware('permission:show-assigned-appointment')->group(function () {
+        Route::get('/assigned-appointments/{appointment}', [
+            AppointmentController::class,
+            'showAssignedAppointment'
+        ])->whereNumber('appointment');
     });
 
 

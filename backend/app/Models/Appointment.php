@@ -19,8 +19,8 @@ class Appointment extends Model
         'appointment_code',
         'branch_id',
         'customer_id',
-        'stylist_id',
-        'booking_type',
+        'salon_package_id',
+        'package_name',
         'appointment_date',
         'start_time',
         'end_time',
@@ -54,15 +54,10 @@ class Appointment extends Model
         return $this->belongsTo(User::class, 'customer_id');
     }
 
-    // Appointment belongs to Stylist
-    public function stylist(): BelongsTo
-    {
-        return $this->belongsTo(Stylist::class, 'stylist_id');
-    }
-
     public function appointmentServices(): HasMany
     {
-        return $this->hasMany(AppointmentService::class, 'appointment_id');
+        return $this->hasMany(AppointmentService::class, 'appointment_id')
+            ->orderBy('sequence_order', 'asc');
     }
 
     public function statusHistories(): HasMany
@@ -87,11 +82,6 @@ class Appointment extends Model
         return $this->hasMany(Payment::class, 'appointment_id');
     }
 
-    // public function promotion(): BelongsTo
-    // {
-    //     return $this->belongsTo(Promotion::class, 'promotion_id');
-    // }
-
     public function promotionUsages(): HasMany
     {
         return $this->hasMany(PromotionUsage::class, 'appointment_id');
@@ -104,6 +94,40 @@ class Appointment extends Model
             $appointment->appointment_code = self::generateAppointmentCode();
         });
     }
+
+    // Appointments belongs to a salon or custom package
+    public function salonPackage(): BelongsTo
+    {
+        return $this->belongsTo(SalonPackage::class, 'salon_package_id')->withTrashed();
+    }
+
+    // Determine booking type from the selected package
+    public function getBookingAttribute(): ?string
+    {
+        return $this->salonPackage?->package_type;
+    }
+
+    // Determine the overall stylist assignment mode.
+    public function getAssignmentModeAttribute(): ?string
+    {
+        if (!$this->relationLoaded('appointmentServices')) {
+            return null;
+        }
+        $types = $this->appointmentServices->pluck('assignment_type')->unique()->values();
+
+        if ($types->isEmpty()) {
+            return null;
+        }
+
+        if ($types->contains(
+            fn($type) => !in_array($type, ['manual', 'auto'], true)
+        )) {
+            return null;
+        }
+
+        return $types->count() === 1 ? $types->first() : 'mixed';
+    }
+
     // generate a unique appointment_code 
     private static function generateAppointmentCode(): string
     {

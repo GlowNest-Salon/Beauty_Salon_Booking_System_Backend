@@ -2,24 +2,50 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreAppointmentRequest;
+use App\Http\Requests\AppointmentListRequest;
 use App\Http\Resources\AppointmentResource;
 use App\Models\Appointment;
+use App\Models\StaffBranch;
+use App\Services\Appointment\AppointmentBookingService;
+use App\Http\Requests\UpdateAppointmentRequest;
+use App\Http\Resources\AppointmentCollection;
+use App\Http\Resources\StylistAppointmentResource;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class AppointmentController extends Controller
 {
+    private const RELATIONS = [
+        'appointmentServices.stylist.user',
+        'salonPackage:id,package_type',
+    ];
+
+    private const DETAIL_RELATIONS = [
+        'appointmentServices.stylist.user',
+        'salonPackage:id,package_type',
+        'statusHistories',
+    ];
+
+    /**
+     * Inject appointment services.
+     */
+    public function __construct(
+        private AppointmentBookingService $bookingService
+    ) {}
+
     /**
      * Display a listing of appointments for authorized 
      */
-    public function index(Request $request)
+    public function index(AppointmentListRequest $request):AppointmentCollection
     {
         return $this->listAppointments(
             $request,
-            Appointment::query()
+            $this->accessibleAppointments($request)
         );
     }
 
@@ -27,7 +53,7 @@ class AppointmentController extends Controller
      * Display appointments owned by the authenticated.
      * Customer Booking
      */
-    public function myAppointments(Request $request)
+    public function myAppointments(AppointmentListRequest $request):AppointmentCollection
     {
         $query = Appointment::where(
             'customer_id',
@@ -40,16 +66,29 @@ class AppointmentController extends Controller
     /**
      * Store a newly created appointment.
      */
-    public function store(Request $request)
+    public function store(StoreAppointmentRequest $request): JsonResponse
     {
-        // Wait for Salon Package to completed
+        $appointment = $this->bookingService->book(
+            $request->validated(),
+            (int) $request->user()->id,
+            $request->stylistAssignments()
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Appointment created successfully',
+            'data' => new AppointmentResource(
+                $appointment->loadMissing(self::DETAIL_RELATIONS)
+            ),
+        ], 201);
     }
 
     /**
      * Display the specified appointment.
      */
-    public function show(Appointment $appointment)
+    public function show(Request $request, Appointment $appointment)
     {
+        $appointment = $this->accessibleAppointments($request)->findOrFail($appointment->id);
         return $this->appointmentDetails($appointment);
     }
 
@@ -69,27 +108,75 @@ class AppointmentController extends Controller
     }
 
     /**
-     * Update the specified appointment.
+     * Update an appointment by authorized staff.
      */
-    public function update(Request $request, string $id)
+    public function update(UpdateAppointmentRequest $request, string $id): JsonResponse
     {
-        //
+
+        $appointment = $this->bookingService->update(
+            (int) $id,
+            $request->validated(),
+            $request->stylistAssignments(),
+            $request->user()
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Appointment updated successfully',
+            'data' => new AppointmentResource(
+                $appointment->loadMissing(self::DETAIL_RELATIONS)
+            ),
+        ], 200);
+    }
+
+    /**
+     * Allow customers to update their own appointment notes.
+     */
+    public function updateMyNotes(Request $request, string $id): JsonResponse
+    {
+        // Prevent changes to protected appointment fields.
+        if ($request->except('notes') !== []) {
+            throw ValidationException::withMessages([
+                'fields' => [
+                    'Only appointment notes can be updated.',
+                ],
+            ]);
+        }
+
+        // Validate customer notes.
+        $validated = $request->validate([
+            'notes' => ['present', 'nullable', 'string', 'max:255'],
+        ]);
+
+        $appointment = $this->bookingService->updateCustomerNotes(
+            (int) $id,
+            (int) $request->user()->id,
+            $validated['notes']
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Appointment notes updated successfully',
+            'data' => new AppointmentResource(
+                $appointment->loadMissing(self::DETAIL_RELATIONS)
+            ),
+        ], 200);
     }
 
     /**
      * Soft delete the specified appointment.
      */
-    public function destroy(Appointment $appointment)
+    public function destroy(Request $request, Appointment $appointment)
     {
         try {
-            return DB::transaction(function () use ($appointment) {
+            return DB::transaction(function () use ($request, $appointment) {
 
-                // Retrieve and lock appointment
-                $appointment = Appointment::query()
+                // Retrieve and lock an authorized appointment.
+                $appointment = $this->accessibleAppointments($request)
                     ->lockForUpdate()
                     ->findOrFail($appointment->id);
 
-                // Check appointment can be archived
+                // Only cancelled or expired appointments can be archived.
                 if (!in_array($appointment->status, [
                     'cancelled',
                     'expired',
@@ -100,7 +187,7 @@ class AppointmentController extends Controller
                     ], 409);
                 }
 
-                // Check existing payment records
+                // Protect appointments with payment records.
                 if ($appointment->payments()->exists()) {
                     return response()->json([
                         'success' => false,
@@ -108,7 +195,7 @@ class AppointmentController extends Controller
                     ], 409);
                 }
 
-                // Soft delete appointment
+                // Soft delete appointment.
                 $appointment->delete();
 
                 return response()->json([
@@ -122,10 +209,11 @@ class AppointmentController extends Controller
                 'message' => 'Appointment not found',
             ], 404);
         } catch (\Exception $e) {
+            report($e);
+
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to archive appointment',
-                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -133,11 +221,11 @@ class AppointmentController extends Controller
     /**
      * Display archived appointments.
      */
-    public function archived(Request $request)
+    public function archived(AppointmentListRequest $request):AppointmentCollection
     {
         return $this->listAppointments(
             $request,
-            Appointment::onlyTrashed()
+            $this->accessibleAppointments($request)->onlyTrashed()
         );
     }
 
@@ -147,14 +235,14 @@ class AppointmentController extends Controller
     public function restore(Request $request, string $id)
     {
         try {
-            return DB::transaction(function () use ($id) {
-
-                // Retrieve and lock archived appointment
-                $appointment = Appointment::onlyTrashed()
+            return DB::transaction(function () use ($request, $id) {
+                // Retrieve and lock an authorized archived appointment.
+                $appointment = $this->accessibleAppointments($request)
+                    ->onlyTrashed()
                     ->lockForUpdate()
                     ->findOrFail($id);
 
-                // Check appointment can be restored
+                // Check whether the appointment can be restored.
                 if (!in_array($appointment->status, [
                     'cancelled',
                     'expired',
@@ -165,11 +253,11 @@ class AppointmentController extends Controller
                     ], 409);
                 }
 
-                // Restore appointment
+                // Restore without changing the appointment status.
                 $appointment->restore();
 
-                // Load appointment services
-                $appointment->load('appointmentServices');
+                // Load required relationships.
+                $appointment->loadMissing(self::DETAIL_RELATIONS);
 
                 return response()->json([
                     'success' => true,
@@ -183,91 +271,73 @@ class AppointmentController extends Controller
                 'message' => 'Archived appointment not found',
             ], 404);
         } catch (\Exception $e) {
+            report($e);
+
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to restore appointment',
-                'error' => $e->getMessage(),
             ], 500);
         }
     }
 
     /**
-     * Private Helper Methods
+     * Display appointments assigned to the authenticated stylist
+     */
+    public function assignedAppointments(AppointmentListRequest $request): JsonResponse 
+    {
+        $validated = $request->validated();
+        
+        $appointments = $this->assignedAppointmentsQuery($request)
+            ->with('appointmentServices')
+            ->orderByDesc('appointment_date')
+            ->orderBy('start_time')
+            ->orderByDesc('id')
+            ->paginate(
+                perPage: (int) ($validated['per_page'] ?? 10),
+                page: (int) ($validated['page'] ?? 1)
+            )->withQueryString();   
+
+        return StylistAppointmentResource::collection($appointments)->additional([
+            'success' => true,
+            'message' => 'Assigned appointments retrieved successfully'
+        ])->response()->setStatusCode(200);
+    }
+
+    /**
+     * Display a specific appointment assigned to the stylist
+     */
+    public function showAssignedAppointment(Request $request, Appointment $appointment): JsonResponse
+    {
+        $appointment = $this->assignedAppointmentsQuery($request)
+            ->with('appointmentServices')->findOrFail($appointment->id);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Assigned appointment retrieved successfully.',
+            'data' => new StylistAppointmentResource($appointment),
+        ],200);
+    }
+
+    /**
      * Shared appointment listing logic.
      */
-    private function listAppointments(Request $request, Builder $query)
+    private function listAppointments(AppointmentListRequest $request, Builder $query): AppointmentCollection
     {
-        // Validate request
-        $validated = $request->validate([
-            'status' => [
-                'nullable',
-                Rule::in([
-                    'pending',
-                    'pending_payment',
-                    'confirmed',
-                    'in_progress',
-                    'completed',
-                    'cancelled',
-                    'expired',
-                    'no_show',
-                ]),
-            ],
-            'appointment_date' => 'nullable|date_format:Y-m-d',
-            'branch_id' => 'nullable|integer|min:1',
-            'customer_id' => 'nullable|integer|min:1',
-            'stylist_id' => 'nullable|integer|min:1',
-            'search' => 'nullable|string|max:50',
-            'per_page' => 'nullable|integer|min:1|max:100',
-        ]);
 
-        try {
-            // Eager loading
-            $query->with('appointmentServices');
+        $validated = $request->validated();
+        // Retrieve appointments with sorting and pagination.
+        $appointments = $query
+            ->with(self::RELATIONS)
+            ->orderByDesc('appointment_date')
+            ->orderBy('start_time')
+            ->orderByDesc('id')
+            ->paginate(
+                perPage: (int) ($validated['per_page'] ?? 10),
+                page: (int) ($validated['page'] ?? 1)
+            )
+            ->withQueryString();
 
-            // Apply filters
-            foreach (
-                [
-                    'status',
-                    'appointment_date',
-                    'branch_id',
-                    'customer_id',
-                    'stylist_id',
-                ] as $field
-            ) {
-                if (isset($validated[$field])) {
-                    $query->where($field, $validated[$field]);
-                }
-            }
-
-            // Search by appointment code
-            if (isset($validated['search'])) {
-                $query->where(
-                    'appointment_code',
-                    'like',
-                    '%' . $validated['search'] . '%'
-                );
-            }
-
-            // Sorting and pagination
-            $appointments = $query
-                ->latest('created_at')
-                ->orderByDesc('id')
-                ->paginate($validated['per_page'] ?? 10)
-                ->withQueryString();
-
-            // Return API Resource
-            return AppointmentResource::collection($appointments)
-                ->additional([
-                    'success' => true,
-                    'message' => 'Appointments retrieved successfully',
-                ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to retrieve appointments',
-                'error' => $e->getMessage(),
-            ], 500);
-        }
+        return new AppointmentCollection($appointments);
     }
 
     /**
@@ -275,22 +345,46 @@ class AppointmentController extends Controller
      */
     private function appointmentDetails(Appointment $appointment)
     {
-        try {
-            // Load appointment services
-            $appointment->load('appointmentServices');
+        // Load required appointment relationships.
+        $appointment->loadMissing(self::DETAIL_RELATIONS);
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Appointment retrieved successfully',
-                'data' => new AppointmentResource($appointment),
-            ], 200);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to retrieve appointment',
-                'error' => $e->getMessage(),
-            ], 500);
-        }
+        return response()->json([
+            'success' => true,
+            'message' => 'Appointment retrieved successfully',
+            'data' => new AppointmentResource($appointment),
+        ], 200);
     }
-    
+
+
+
+    // Restrict appointments to the user's assigned branches.
+    private function accessibleAppointments(Request $request): Builder
+    {
+        return Appointment::query()
+            ->whereIn(
+                'branch_id',
+                StaffBranch::query()
+                    ->where('user_id', $request->user()->id)
+                    ->select('branch_id')
+            );
+    }
+
+    /**
+     * Restrict appointments to stylist's assigned branch and assigned services
+     */
+
+    private function assignedAppointmentsQuery(Request $request): Builder
+    {  
+        // Retrieve the authenticated stylist profile
+        $stylist = $request->user()->stylist;
+
+        // ensure the user has stylist profile
+        abort_unless($stylist, 403, 'Stylist profile not found.');
+
+        // Restrict appointments by branch and stylist assignment
+        return $this->accessibleAppointments($request)
+            ->whereHas('appointmentServices', function ($query) use ($stylist){
+                $query->where('stylist_id', $stylist->id);
+            }); 
+    }
 }
