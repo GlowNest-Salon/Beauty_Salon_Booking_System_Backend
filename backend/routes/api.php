@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Controllers\BranchServiceController;
+use App\Http\Controllers\ServiceCategoryController;
+use App\Http\Controllers\ServiceController;
 use Illuminate\Support\Facades\Route;
 
 use App\Http\Controllers\AuthController;
@@ -184,6 +187,71 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
 
+    // =================================================
+    // Service Category Management
+    // =================================================
+    // Keep each action under its own permission, following the existing convention.
+    Route::middleware('permission:view-service-categories')->group(function () {
+        Route::get('/servicecategories', [ServiceCategoryController::class, 'index']);
+    });
+
+    Route::middleware('permission:show-service-categories')->group(function () {
+        Route::get('/servicecategories/{serviceCategory}', [ServiceCategoryController::class, 'show']);
+    });
+
+    Route::middleware('permission:create-service-categories')->group(function () {
+        Route::post('/servicecategories', [ServiceCategoryController::class, 'store']);
+    });
+
+    Route::middleware('permission:update-service-categories')->group(function () {
+        Route::put('/servicecategories/{serviceCategory}', [ServiceCategoryController::class, 'update']);
+        Route::patch('/servicecategories/{serviceCategory}', [ServiceCategoryController::class, 'update']);
+    });
+
+    Route::middleware('permission:delete-service-categories')->group(function () {
+        Route::delete('/servicecategories/{serviceCategory}', [ServiceCategoryController::class, 'destroy']);
+    });
+
+    // Service Management: each resource action uses its matching permission.
+    Route::middleware('permission:view-services')->group(function () {
+        Route::get('/services', [ServiceController::class, 'index']);
+    });
+
+    Route::middleware('permission:show-services')->group(function () {
+        Route::get('/services/{service}', [ServiceController::class, 'show']);
+    });
+
+    Route::middleware('permission:create-services')->group(function () {
+        Route::post('/services', [ServiceController::class, 'store']);
+    });
+
+    Route::middleware('permission:update-services')->group(function () {
+        Route::put('/services/{service}', [ServiceController::class, 'update']);
+        Route::patch('/services/{service}', [ServiceController::class, 'update']);
+    });
+
+    Route::middleware('permission:delete-services')->group(function () {
+        Route::delete('/services/{service}', [ServiceController::class, 'destroy']);
+    });
+// branchsersvice
+   Route::middleware('permission:view-branch-services')->group(function () {
+        Route::get('/branch-services', [BranchServiceController::class, 'index']);
+    });
+    Route::middleware('permission:show-branch-services')->group(function () {
+        Route::get('/branch-services/{branchService}', [BranchServiceController::class, 'show']);
+    });
+
+    Route::middleware('permission:create-branch-services')->group(function () {
+        Route::post('/branch-services', [BranchServiceController::class, 'store']);
+    });
+    Route::middleware('permission:update-branch-services')->group(function () {
+        Route::put('/branch-services/{branchService}', [BranchServiceController::class, 'update']);
+        Route::patch('/branch-services/{branchService}', [BranchServiceController::class, 'update']);
+    });
+    Route::middleware('permission:delete-branch-services')->group(function () {
+        Route::delete('/branch-services/{branchService}', [BranchServiceController::class, 'destroy']);
+    });
+    
     // =================================================
     // Branch Management
     // =================================================
@@ -534,6 +602,7 @@ Route::middleware('auth:sanctum')->group(function () {
         ]);
     });
 
+<<<<<<< HEAD
     // =================================================
     // SALON PACKAGE MANAGEMENT (ADMIN CUSTOM)
     // =================================================
@@ -676,3 +745,8 @@ Route::get('/salon-packages/{id}', [
     SalonPackageController::class,
     'showAvailablePackage'
 ]);
+=======
+});
+ 
+
+>>>>>>> origin/feature/ServiceManagement
