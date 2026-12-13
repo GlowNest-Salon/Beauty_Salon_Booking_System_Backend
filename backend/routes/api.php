@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AppointmentController;
 use App\Http\Controllers\BranchServiceController;
 use App\Http\Controllers\ServiceCategoryController;
 use App\Http\Controllers\ServiceController;
@@ -737,6 +738,146 @@ Route::middleware('auth:sanctum')->group(function () {
         ]);
     });
 
+    // =================================================
+    // Appointment Management (Admin / Receptionist)
+    // =================================================
+    Route::middleware('permission:view-appointment')->group(function () {
+        Route::get('/appointments', [
+            AppointmentController::class,
+            'index'
+        ]);
+    });
+
+    Route::middleware('permission:view-archived-appointment')->group(function () {
+        Route::get('/appointments/archived', [
+            AppointmentController::class,
+            'archived'
+        ]);
+    });
+
+    Route::middleware('permission:show-appointment')->group(function () {
+        Route::get('/appointments/{appointment}', [
+            AppointmentController::class,
+            'show'
+        ])->whereNumber('appointment');
+    });
+
+    Route::middleware('permission:update-appointment')->group(function () {
+        Route::patch('/appointments/{id}', [
+            AppointmentController::class,
+            'update'
+        ])->whereNumber('id');
+    });
+
+    Route::middleware('permission:delete-appointment')->group(function () {
+        Route::delete('/appointments/{appointment}', [
+            AppointmentController::class,
+            'destroy'
+        ])->whereNumber('appointment');
+    });
+
+    Route::middleware('permission:restore-appointment')->group(function () {
+        Route::patch('/appointments/{id}/restore', [
+            AppointmentController::class,
+            'restore'
+        ])->whereNumber('id');
+    });
+
+    // =================================
+    // Appointment Booking (Customer)
+    // =================================
+    Route::post('/appointments', [
+        AppointmentController::class,
+        'store'
+    ]);
+
+    Route::get('/my-appointments', [
+        AppointmentController::class,
+        'myAppointments'
+    ]);
+
+    Route::get('/my-appointments/{appointment}', [
+        AppointmentController::class,
+        'showMyAppointment'
+    ])->whereNumber('appointment');
+
+    Route::patch('/my-appointments/{id}/notes', [
+        AppointmentController::class,
+        'updateMyNotes',
+    ])->whereNumber('id');
+
+
+    // =================================================
+    // Assigned Appointment Management (Stylist)
+    // =================================================
+    Route::middleware('permission:view-assigned-appointments')->group(function () {
+        Route::get('/assigned-appointments', [
+            AppointmentController::class,
+            'assignedAppointments'
+        ]);
+    });
+
+    Route::middleware('permission:show-assigned-appointment')->group(function () {
+        Route::get('/assigned-appointments/{appointment}', [
+            AppointmentController::class,
+            'showAssignedAppointment'
+        ])->whereNumber('appointment');
+    });
+
+
+    // =================================================
+    // Payment and Promotion Management
+    // =================================================
+
+    Route::middleware('permission:update-payments')->group(function () {
+        Route::put('/payments/{payment}', [PaymentController::class, 'update']);
+        Route::post('/payments/{payment}/refund', [PaymentController::class, 'refund']);
+    });
+
+    Route::middleware('permission:delete-payments')->group(function () {
+        Route::delete('/payments/{payment}', [PaymentController::class, 'destroy']);
+    });
+
+
+    Route::middleware('permission:view-promotions')->group(function () {
+        Route::get('/promotions/{promotion}/branches', [
+            PromotionBranchController::class,
+            'index'
+        ]);
+    });
+
+
+    Route::middleware('permission:assign-promotions')->group(function () {
+        Route::post('/promotions/{promotion}/branches', [
+            PromotionBranchController::class,
+            'store'
+        ]);
+    });
+
+
+    Route::middleware('permission:remove-promotions')->group(function () {
+        Route::delete('/promotions/{promotion}/branches/{branch}', [
+            PromotionBranchController::class,
+            'destroy'
+        ]);
+    });
+
+    Route::middleware('permission:view-promotions')->group(function () {
+        Route::get('/promotions', [PromotionController::class, 'index']);
+        Route::get('/promotions/{promotion}', [PromotionController::class, 'show']);
+    });
+
+    Route::middleware('permission:create-promotions')->group(function () {
+        Route::post('/promotions', [PromotionController::class, 'store']);
+    });
+
+    Route::middleware('permission:update-promotions')->group(function () {
+        Route::put('/promotions/{promotion}', [PromotionController::class, 'update']);
+    });
+
+    Route::middleware('permission:delete-promotions')->group(function () {
+        Route::delete('/promotions/{promotion}', [PromotionController::class, 'destroy']);
+    });
 
 });
 
@@ -753,52 +894,3 @@ Route::get('/salon-packages/{id}', [
     SalonPackageController::class,
     'showAvailablePackage'
 ]);
-Route::middleware('permission:update-payments')->group(function () {
-    Route::put('/payments/{payment}', [PaymentController::class, 'update']);
-    Route::post('/payments/{payment}/refund', [PaymentController::class, 'refund']);
-});
-
-Route::middleware('permission:delete-payments')->group(function () {
-    Route::delete('/payments/{payment}', [PaymentController::class, 'destroy']);
-});
-
-
-Route::middleware('permission:view-promotions')->group(function () {
-    Route::get('/promotions/{promotion}/branches', [
-        PromotionBranchController::class,
-        'index'
-    ]);
-});
-
-
-Route::middleware('permission:assign-promotions')->group(function () {
-    Route::post('/promotions/{promotion}/branches', [
-        PromotionBranchController::class,
-        'store'
-    ]);
-});
-
-
-Route::middleware('permission:remove-promotions')->group(function () {
-    Route::delete('/promotions/{promotion}/branches/{branch}', [
-        PromotionBranchController::class,
-        'destroy'
-    ]);
-});
-
-Route::middleware('permission:view-promotions')->group(function () {
-    Route::get('/promotions', [PromotionController::class, 'index']);
-    Route::get('/promotions/{promotion}', [PromotionController::class, 'show']);
-});
-
-Route::middleware('permission:create-promotions')->group(function () {
-    Route::post('/promotions', [PromotionController::class, 'store']);
-});
-
-Route::middleware('permission:update-promotions')->group(function () {
-    Route::put('/promotions/{promotion}', [PromotionController::class, 'update']);
-});
-
-Route::middleware('permission:delete-promotions')->group(function () {
-    Route::delete('/promotions/{promotion}', [PromotionController::class, 'destroy']);
-});

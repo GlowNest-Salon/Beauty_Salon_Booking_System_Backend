@@ -17,7 +17,6 @@ class SalonPackagePublicResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'description' => $this->description,
-            'image' => $this->image,
             'sequence_type' => $this->sequence_type,
 
             // Package summary.
