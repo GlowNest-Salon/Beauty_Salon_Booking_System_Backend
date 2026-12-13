@@ -1,5 +1,10 @@
 <?php
 
+use App\Http\Controllers\AppointmentController;
+use App\Http\Controllers\BranchServiceController;
+use App\Http\Controllers\ServiceCategoryController;
+use App\Http\Controllers\ServiceController;
+use App\Http\Controllers\ForgotPasswordController;
 use Illuminate\Support\Facades\Route;
 
 use App\Http\Controllers\AuthController;
@@ -44,6 +49,23 @@ Route::prefix('auth')->group(function () {
         App\Http\Controllers\GoogleAuthController::class,
         'redirectToGoogle'
     ]);
+
+    Route::post('/forgot-password', [
+        ForgotPasswordController::class,
+        'sendOtp'
+    ])->middleware('throttle:3,1');
+
+    // Verify OTP
+    Route::post('/verify-otp', [
+        ForgotPasswordController::class,
+        'verifyOtp'
+    ])->middleware('throttle:5,1');
+
+    // Reset password
+    Route::post('/reset-password', [
+        ForgotPasswordController::class,
+        'resetPassword'
+    ])->middleware('throttle:5,1');
 
 });
 
