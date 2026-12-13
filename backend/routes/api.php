@@ -602,7 +602,6 @@ Route::middleware('auth:sanctum')->group(function () {
         ]);
     });
 
-<<<<<<< HEAD
     // =================================================
     // SALON PACKAGE MANAGEMENT (ADMIN CUSTOM)
     // =================================================
@@ -745,8 +744,3 @@ Route::get('/salon-packages/{id}', [
     SalonPackageController::class,
     'showAvailablePackage'
 ]);
-=======
-});
- 
-
->>>>>>> origin/feature/ServiceManagement
