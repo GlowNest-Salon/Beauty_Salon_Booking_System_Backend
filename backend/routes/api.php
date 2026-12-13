@@ -233,8 +233,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('permission:delete-services')->group(function () {
         Route::delete('/services/{service}', [ServiceController::class, 'destroy']);
     });
-// branchsersvice
-   Route::middleware('permission:view-branch-services')->group(function () {
+    // branchsersvice
+    Route::middleware('permission:view-branch-services')->group(function () {
         Route::get('/branch-services', [BranchServiceController::class, 'index']);
     });
     Route::middleware('permission:show-branch-services')->group(function () {
@@ -251,7 +251,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('permission:delete-branch-services')->group(function () {
         Route::delete('/branch-services/{branchService}', [BranchServiceController::class, 'destroy']);
     });
-    
+
     // =================================================
     // Branch Management
     // =================================================
@@ -640,9 +640,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::middleware('permission:update-salon-packages')->group(function () {
         Route::match(['put', 'post'], '/admin/salon-packages/{id}', [
-                SalonPackageController::class,
-                'update'
-            ]);
+            SalonPackageController::class,
+            'update'
+        ]);
     });
 
     Route::middleware('permission:delete-salon-packages')->group(function () {
