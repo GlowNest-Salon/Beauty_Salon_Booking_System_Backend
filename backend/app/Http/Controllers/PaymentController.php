@@ -75,7 +75,6 @@ class PaymentController extends Controller
         ]);
     }
 
-
     /**
      * Store a newly created payment.
      */

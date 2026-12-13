@@ -28,6 +28,9 @@ use App\Http\Controllers\WorkingHourController;
 use App\Http\Controllers\StaffBreakController;
 use App\Http\Controllers\StaffLeaveController;
 
+use App\Http\Controllers\PromotionBranchController;
+use App\Http\Controllers\PromotionController;
+
 
 /*
 |--------------------------------------------------------------------------
@@ -604,6 +607,10 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     // =================================================
+// Promotion Branch Management
+// =================================================
+
+    // =================================================
     // SALON PACKAGE MANAGEMENT (ADMIN CUSTOM)
     // =================================================
 
@@ -756,5 +763,42 @@ Route::middleware('permission:delete-payments')->group(function () {
 });
 
 
+Route::middleware('permission:view-promotions')->group(function () {
+    Route::get('/promotions/{promotion}/branches', [
+        PromotionBranchController::class,
+        'index'
+    ]);
+});
 
 
+Route::middleware('permission:assign-promotions')->group(function () {
+    Route::post('/promotions/{promotion}/branches', [
+        PromotionBranchController::class,
+        'store'
+    ]);
+});
+
+
+Route::middleware('permission:remove-promotions')->group(function () {
+    Route::delete('/promotions/{promotion}/branches/{branch}', [
+        PromotionBranchController::class,
+        'destroy'
+    ]);
+});
+
+Route::middleware('permission:view-promotions')->group(function () {
+    Route::get('/promotions', [PromotionController::class, 'index']);
+    Route::get('/promotions/{promotion}', [PromotionController::class, 'show']);
+});
+
+Route::middleware('permission:create-promotions')->group(function () {
+    Route::post('/promotions', [PromotionController::class, 'store']);
+});
+
+Route::middleware('permission:update-promotions')->group(function () {
+    Route::put('/promotions/{promotion}', [PromotionController::class, 'update']);
+});
+
+Route::middleware('permission:delete-promotions')->group(function () {
+    Route::delete('/promotions/{promotion}', [PromotionController::class, 'destroy']);
+});
