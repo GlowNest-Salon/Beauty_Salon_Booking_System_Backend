@@ -88,6 +88,6 @@ RUN chown -R www-data:www-data storage bootstrap/cache \
 EXPOSE 10000
 
 # =========================================
-# 10. START APACHE
+# 10. RUN LARAVEL COMMANDS AND START APACHE
 # =========================================
-CMD ["apache2-foreground"]
+CMD ["sh", "-c", "php artisan migrate --force && php artisan storage:link || true; php artisan config:cache && php artisan route:cache && exec apache2-foreground"]
