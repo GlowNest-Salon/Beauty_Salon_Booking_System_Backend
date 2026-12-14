@@ -47,7 +47,12 @@ WORKDIR /var/www/html
 COPY . .
 
 # =========================================
-# 6. INSTALL LARAVEL DEPENDENCIES
+# 6. COPY MYSQL SSL CERTIFICATE
+# =========================================
+COPY certs/isrgrootx1.pem /var/www/html/certs/isrgrootx1.pem
+
+# =========================================
+# 7. INSTALL LARAVEL DEPENDENCIES
 # =========================================
 RUN composer install \
     --no-dev \
@@ -55,7 +60,7 @@ RUN composer install \
     --no-interaction
 
 # =========================================
-# 7. CONFIGURE APACHE
+# 8. CONFIGURE APACHE
 # =========================================
 RUN a2enmod rewrite
 
@@ -77,17 +82,17 @@ RUN printf '<Directory /var/www/html/public>\n\
 </Directory>\n' >> /etc/apache2/sites-available/000-default.conf
 
 # =========================================
-# 8. SET LARAVEL PERMISSIONS
+# 9. SET LARAVEL PERMISSIONS
 # =========================================
 RUN chown -R www-data:www-data storage bootstrap/cache \
     && chmod -R 775 storage bootstrap/cache
 
 # =========================================
-# 9. EXPOSE PORT
+# 10. EXPOSE PORT
 # =========================================
 EXPOSE 10000
 
 # =========================================
-# 10. RUN LARAVEL COMMANDS AND START APACHE
+# 11. RUN LARAVEL COMMANDS AND START APACHE
 # =========================================
-CMD ["sh", "-c", "php artisan migrate --force && php artisan storage:link || true; php artisan config:cache && php artisan route:cache && exec apache2-foreground"]
+CMD ["sh", "-c", "set -e; php artisan migrate --force; php artisan storage:link || true; php artisan config:cache; php artisan route:cache; exec apache2-foreground"]
