@@ -5,8 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration
-{
+return new class extends Migration {
     public function up(): void
     {
         // Protect existing appointment and service records.
@@ -19,26 +18,37 @@ return new class extends Migration
             );
         }
 
+        // Add stylist assignment column.
         Schema::table('appointment_services', function (Blueprint $table) {
+            $table->unsignedBigInteger('stylist_id')
+                ->after('service_id');
+        });
 
-            // Assign a qualified stylist to each service.
-            $table->foreignId('stylist_id')
-                ->after('service_id')
-                ->constrained('stylists')
+        // Add stylist foreign key separately.
+        Schema::table('appointment_services', function (Blueprint $table) {
+            $table->foreign('stylist_id')
+                ->references('id')
+                ->on('stylists')
                 ->restrictOnDelete();
+        });
 
-            // Identify how the stylist was selected.
+        // Add assignment type.
+        Schema::table('appointment_services', function (Blueprint $table) {
             $table->enum('assignment_type', [
                 'manual',
                 'auto',
             ])->after('stylist_id');
+        });
 
-            // Store the final validated service sequence.
+        // Add service sequence.
+        Schema::table('appointment_services', function (Blueprint $table) {
             $table->unsignedInteger('sequence_order')
                 ->after('duration');
+        });
 
-            // Prevent duplicate sequence positions
-            // within the same appointment.
+        // Prevent duplicate sequence positions
+        // within the same appointment.
+        Schema::table('appointment_services', function (Blueprint $table) {
             $table->unique(
                 ['appointment_id', 'sequence_order'],
                 'appointment_service_sequence_unique'
@@ -56,17 +66,20 @@ return new class extends Migration
             );
         }
 
+        // Remove foreign key.
         Schema::table('appointment_services', function (Blueprint $table) {
-
-            // Remove the stylist foreign key.
             $table->dropForeign(['stylist_id']);
+        });
 
-            // Remove the unique sequence constraint.
+        // Remove unique sequence constraint.
+        Schema::table('appointment_services', function (Blueprint $table) {
             $table->dropUnique(
                 'appointment_service_sequence_unique'
             );
+        });
 
-            // Remove scheduling and assignment fields.
+        // Remove scheduling and assignment fields.
+        Schema::table('appointment_services', function (Blueprint $table) {
             $table->dropColumn([
                 'stylist_id',
                 'assignment_type',

@@ -5,8 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration
-{
+return new class extends Migration {
     /**
      * Run the migrations.
      */
@@ -24,24 +23,30 @@ return new class extends Migration
             );
         }
 
+        // Add salon package reference.
         Schema::table('appointments', function (Blueprint $table) {
-
-            // Reference the selected salon or custom package.
-            $table->foreignId('salon_package_id')
+            $table->unsignedBigInteger('salon_package_id')
                 ->nullable()
-                ->after('stylist_id')
-                ->constrained('salon_packages')
-                ->restrictOnDelete();
+                ->after('stylist_id');
+        });
 
-            // Preserve the package name at booking time.
+        // Add foreign key separately.
+        Schema::table('appointments', function (Blueprint $table) {
+            $table->foreign('salon_package_id')
+                ->references('id')
+                ->on('salon_packages')
+                ->restrictOnDelete();
+        });
+
+        // Add package name snapshot.
+        Schema::table('appointments', function (Blueprint $table) {
             $table->string('package_name', 150)
                 ->nullable()
                 ->after('salon_package_id');
         });
 
+        // Remove redundant booking type column.
         Schema::table('appointments', function (Blueprint $table) {
-
-            // Remove redundant booking type column.
             $table->dropColumn('booking_type');
         });
     }
@@ -65,9 +70,8 @@ return new class extends Migration
             );
         }
 
+        // Restore the original booking type column.
         Schema::table('appointments', function (Blueprint $table) {
-
-            // Restore the original booking type column.
             $table->string('booking_type', 30)
                 ->nullable()
                 ->after('stylist_id');
@@ -77,11 +81,14 @@ return new class extends Migration
             'booking_type' => 'individual_service',
         ]);
 
+        // Remove foreign key.
         Schema::table('appointments', function (Blueprint $table) {
+            $table->dropForeign(['salon_package_id']);
+        });
 
-            // Remove package reference and snapshot.
-            $table->dropConstrainedForeignId('salon_package_id');
-            $table->dropColumn('package_name');
+        // Remove package reference and snapshot.
+        Schema::table('appointments', function (Blueprint $table) {
+            $table->dropColumn(['salon_package_id', 'package_name']);
         });
     }
 };

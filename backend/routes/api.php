@@ -871,7 +871,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::middleware('permission:create-promotions')->group(function () {
         Route::post('/promotions', [PromotionController::class, 'store']);
-    });
+       });
 
     Route::middleware('permission:update-promotions')->group(function () {
         Route::put('/promotions/{promotion}', [PromotionController::class, 'update']);

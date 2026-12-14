@@ -12,32 +12,32 @@ class PermissionSeeder extends Seeder
         $permissions = [
             [
                 'name' => 'View Users',
-                'slug' => 'users.view',
+                'slug' => 'users-view',
                 'group' => 'User Management',
             ],
             [
                 'name' => 'Create Users',
-                'slug' => 'users.create',
+                'slug' => 'users-create',
                 'group' => 'User Management',
             ],
             [
                 'name' => 'Edit Users',
-                'slug' => 'users.edit',
+                'slug' => 'users-edit',
                 'group' => 'User Management',
             ],
             [
                 'name' => 'Delete Users',
-                'slug' => 'users.delete',
+                'slug' => 'users-delete',
                 'group' => 'User Management',
             ],
             [
                 'name' => 'View Roles',
-                'slug' => 'roles.view',
+                'slug' => 'roles-view',
                 'group' => 'Role Management',
             ],
             [
                 'name' => 'Manage Permissions',
-                'slug' => 'permissions.manage',
+                'slug' => 'permissions-manage',
                 'group' => 'Permission Management',
             ],
         ];

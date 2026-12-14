@@ -144,13 +144,10 @@ class User extends Authenticatable
     {
         return $this->hasMany(StaffBranch::class, 'user_id');
     }
-<<<<<<< HEAD
 
     public function userPermissions()
     {
         return $this->hasMany(UserPermission::class, 'user_id');
     }
 
-=======
->>>>>>> origin/implement_email_otp_verification
 }
