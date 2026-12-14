@@ -11,6 +11,7 @@ RUN apt-get update && apt-get install -y \
     unzip \
     zip \
     curl \
+    ca-certificates \
     libzip-dev \
     libonig-dev \
     libxml2-dev \
@@ -18,6 +19,7 @@ RUN apt-get update && apt-get install -y \
     libpng-dev \
     libjpeg-dev \
     libfreetype6-dev \
+    && update-ca-certificates \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install \
         pdo_mysql \
@@ -90,4 +92,4 @@ EXPOSE 10000
 # =========================================
 # 10. RUN LARAVEL COMMANDS AND START APACHE
 # =========================================
-CMD ["sh", "-c", "php artisan migrate --force && php artisan storage:link || true; php artisan config:cache && php artisan route:cache && exec apache2-foreground"]
+CMD ["sh", "-c", "set -e; php artisan config:clear; php artisan config:cache; php artisan migrate --force; php artisan storage:link || true; php artisan route:cache; exec apache2-foreground"]
