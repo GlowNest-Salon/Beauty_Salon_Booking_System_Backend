@@ -22,6 +22,7 @@ use App\Http\Controllers\CustomerMemberShipController;
 use App\Http\Controllers\CustomerTierConttroller;
 use App\Http\Controllers\CustomPackageController;
 use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\PaymentMethodController;
 use App\Http\Controllers\SalonPackageController;
 use App\Http\Controllers\StylistController;
 use App\Http\Controllers\StylistServiceController;
@@ -831,6 +832,37 @@ Route::middleware('auth:sanctum')->group(function () {
     // Payment and Promotion Management
     // =================================================
 
+
+    // Payment Method==========
+
+    Route::middleware('permission:view-payment-methods')->group(function () {
+        Route::get('/payment-methods', [PaymentMethodController::class, 'index']);
+        Route::get('/payment-methods/{paymentMethod}', [PaymentMethodController::class, 'show']);
+    });
+
+    Route::middleware('permission:create-payment-methods')->group(function () {
+        Route::post('/payment-methods', [PaymentMethodController::class, 'store']);
+    });
+
+    Route::middleware('permission:update-payment-methods')->group(function () {
+        Route::put('/payment-methods/{paymentMethod}', [PaymentMethodController::class, 'update']);
+    });
+
+    Route::middleware('permission:delete-payment-methods')->group(function () {
+        Route::delete('/payment-methods/{paymentMethod}', [PaymentMethodController::class, 'destroy']);
+    });
+
+    // Payment ======================================
+
+    Route::middleware('permission:view-payments')->group(function () {
+    Route::get('/payments', [PaymentController::class, 'index']);
+    Route::get('/payments/summary', [PaymentController::class, 'summary']);
+    Route::get('/payments/{payment}', [PaymentController::class, 'show']);
+    });
+
+    Route::middleware('permission:create-payments')->group(function () {
+        Route::post('/payments', [PaymentController::class, 'store']);
+    });
     Route::middleware('permission:update-payments')->group(function () {
         Route::put('/payments/{payment}', [PaymentController::class, 'update']);
         Route::post('/payments/{payment}/refund', [PaymentController::class, 'refund']);
@@ -840,6 +872,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/payments/{payment}', [PaymentController::class, 'destroy']);
     });
 
+// Promotion ==============================================================
 
     Route::middleware('permission:view-promotions')->group(function () {
         Route::get('/promotions/{promotion}/branches', [
