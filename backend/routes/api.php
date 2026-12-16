@@ -16,6 +16,10 @@ use App\Http\Controllers\UserPermissionController;
 use App\Http\Controllers\BranchController;
 use App\Http\Controllers\BranchBusinessHourController;
 use App\Http\Controllers\BranchPackageController;
+use App\Http\Controllers\CouponController;
+use App\Http\Controllers\CouponTypeController;
+use App\Http\Controllers\CouponUsageController;
+use App\Http\Controllers\CustomerCouponController;
 use App\Http\Controllers\StaffBranchController;
 
 use App\Http\Controllers\CustomerMemberShipController;
@@ -611,10 +615,6 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     // =================================================
-// Promotion Branch Management
-// =================================================
-
-    // =================================================
     // SALON PACKAGE MANAGEMENT (ADMIN CUSTOM)
     // =================================================
 
@@ -904,7 +904,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::middleware('permission:create-promotions')->group(function () {
         Route::post('/promotions', [PromotionController::class, 'store']);
-       });
+    });
 
     Route::middleware('permission:update-promotions')->group(function () {
         Route::put('/promotions/{promotion}', [PromotionController::class, 'update']);
@@ -914,6 +914,82 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/promotions/{promotion}', [PromotionController::class, 'destroy']);
     });
 
+    // ==================================
+    //  COUPON TYPE 
+    // ==================================
+
+    Route::middleware('permission:view-coupon-types')->group(function (){
+        Route::get('/admin/coupon-types',[
+            CouponTypeController::class, 'index'
+        ]);
+    });
+
+    // ==================================
+    // COUPON MANAGEMENT
+    // ==================================
+
+    Route::middleware('permission:view-coupons')->group(function (){
+        Route::get('/admin/coupons', [
+            CouponController::class, 'index'
+        ]);
+    });
+
+    Route::middleware('permission:show-coupons')->group(function (){
+        Route::get('/admin/coupons/{id}', [
+            CouponController::class, 'show'
+        ])->whereNumber('id');
+    });
+    
+    Route::middleware('permission:create-coupons')->group(function (){
+        Route::post('/admin/coupons', [
+            CouponController::class, 'store',
+        ]); 
+    });
+
+    Route::middleware('permission:update-coupons')->group(function (){
+        Route::patch('/admin/coupons/{id}', [
+            CouponController::class, 'update'
+        ])->whereNumber('id');
+    });
+
+    Route::middleware('permission:delete-coupons')->group(function (){
+        Route::delete('/admin/coupons/{id}', [
+            CouponController::class, 'destroy'
+        ])->whereNumber('id');
+    });
+
+    // ===========================
+    //  COUPON USAGE
+    // ===========================
+
+    Route::middleware('permission:view-coupon-usages')->group(function (){
+        Route::get('/admin/coupon-usages',[
+            CouponUsageController::class, 'index'
+        ]);
+
+        Route::get('/admin/coupon-usages/{id}',[
+            CouponUsageController::class, 'show'
+        ])->whereNumber('id');
+    });
+
+    // =============================
+    //  Customer COUPON
+    // =============================
+    Route::get('/my-coupons', [
+        CustomerCouponController::class,
+        'index'
+    ]);
+
+    Route::get('/my-coupons/{id}', [
+        CustomerCouponController::class,
+        'show'
+    ])->whereNumber('id');
+
+    Route::post('/my-coupons/validate', [
+        CustomerCouponController::class,
+        'validateCoupon'
+    ]);
+    
 });
 
 // ================================

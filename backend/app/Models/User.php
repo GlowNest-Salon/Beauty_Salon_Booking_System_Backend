@@ -150,4 +150,10 @@ class User extends Authenticatable
         return $this->hasMany(UserPermission::class, 'user_id');
     }
 
+    // a customer can retrieve many personal coupons
+    public function customerCoupons(): HasMany
+    {
+        return $this->hasMany(CustomerCoupon::class, 'customer_id');
+    }
+
 }

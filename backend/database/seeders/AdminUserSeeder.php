@@ -19,7 +19,7 @@ class AdminUserSeeder extends Seeder
                 'role_id' => $role->id,
                 'name' => 'Super Admin',
                 'phone' => '0123456789',
-                'password' => Hash::make('password123'),
+                'password' => Hash::make('app/Http/Controllers/AuthController.php'),
                 'status' => 'active',
             ],
         );
