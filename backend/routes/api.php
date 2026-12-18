@@ -21,6 +21,7 @@ use App\Http\Controllers\StaffBranchController;
 use App\Http\Controllers\CustomerMemberShipController;
 use App\Http\Controllers\CustomerTierConttroller;
 use App\Http\Controllers\CustomPackageController;
+use App\Http\Controllers\MenuController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PaymentMethodController;
 use App\Http\Controllers\SalonPackageController;
@@ -101,6 +102,26 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
 
+    // =================================================
+// Menu Management
+// =================================================
+
+    Route::middleware('permission:view-menus')->group(function () {
+        Route::get('/menus', [MenuController::class, 'index']);
+        Route::get('/menus/{id}', [MenuController::class, 'show']);
+    });
+
+    Route::middleware('permission:create-menus')->group(function () {
+        Route::post('/menus', [MenuController::class, 'store']);
+    });
+
+    Route::middleware('permission:update-menus')->group(function () {
+        Route::put('/menus/{id}', [MenuController::class, 'update']);
+    });
+
+    Route::middleware('permission:delete-menus')->group(function () {
+        Route::delete('/menus/{id}', [MenuController::class, 'destroy']);
+    });
     // =================================================
     // User Management
     // =================================================
