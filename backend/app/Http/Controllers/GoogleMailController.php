@@ -19,7 +19,7 @@ class GoogleMailController extends Controller
 
         $client->setClientSecret(config('services.google.client_secret'));
 
-        $client->setRedirectUri(config('services.google.redirect'));
+        $client->setRedirectUri(config('services.google.mail_redirect'));
 
         $client->setScopes([
             Gmail::GMAIL_SEND

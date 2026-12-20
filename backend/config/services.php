@@ -31,10 +31,17 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
     'google' => [
+
+        // Customer Google Login
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'login_redirect' => env('GOOGLE_LOGIN_REDIRECT_URI'),
+
+        // Gmail OTP Authorization
         'redirect' => env('GOOGLE_REDIRECT_URI'),
         'mail_address' => env('GOOGLE_MAIL_ADDRESS'),
+        'refresh_token' => env('GOOGLE_REFRESH_TOKEN'),
+
     ],
     'resend' => [
         'key' => env('RESEND_API_KEY'),
