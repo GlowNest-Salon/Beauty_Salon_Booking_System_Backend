@@ -16,19 +16,16 @@ class GoogleMailController extends Controller
         $client = new Client();
 
         $client->setClientId(config('services.google.client_id'));
-
         $client->setClientSecret(config('services.google.client_secret'));
 
+        // Gmail OTP redirect URI
         $client->setRedirectUri(config('services.google.mail_redirect'));
 
         $client->setScopes([
             Gmail::GMAIL_SEND
         ]);
 
-        // Request permission to send emails.
         $client->setAccessType('offline');
-
-        // Request refresh token.
         $client->setPrompt('consent');
 
         return $client;
