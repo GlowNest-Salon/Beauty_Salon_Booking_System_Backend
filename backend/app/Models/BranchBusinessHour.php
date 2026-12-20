@@ -21,6 +21,7 @@ class BranchBusinessHour extends Model
     protected $casts = [
         'is_closed'=>'boolean'
     ];
+    
 
     //Branch Business Hour BelongsTo Branch
     public function branch():BelongsTo{

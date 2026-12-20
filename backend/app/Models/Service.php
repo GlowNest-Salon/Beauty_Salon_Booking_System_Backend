@@ -23,14 +23,20 @@ class Service extends Model
 
 
     // Service BelongsTO ServiceCategory
-    public function serviceCategory() : BelongsTo {
-        return $this->belongsTo(ServiceCategory::class);
+    public function serviceCategory(): BelongsTo
+    {
+        return $this->belongsTo(ServiceCategory::class, 'category_id');
     }
 
     //One Service is had in Many Branch
     public function branches(): BelongsToMany
     {
         return $this->belongsToMany(Branch::class, 'branch_services','service_id','branch_id');
+    }
+
+    public function branchServices(): HasMany
+    {
+        return $this->hasMany(BranchService::class, 'service_id');
     }
 
     // Many - Many relation serivce and stylists

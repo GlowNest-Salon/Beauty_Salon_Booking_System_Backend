@@ -15,25 +15,35 @@ class AppointmentService extends Model
     protected $fillable = [
         'appointment_id',
         'service_id',
+        'stylist_id',
+        'assignment_type',
         'service_name',
         'price',
         'duration',
+        'sequence_order',
     ];
 
     protected $casts = [
         'price' => 'decimal:2',
         'duration' => 'integer',
+        'sequence_order' => 'integer',
     ];
 
-    // AppointmentService belongs to Appointment
+    // AppointmentService belongs to Appointment.
     public function appointment(): BelongsTo
     {
         return $this->belongsTo(Appointment::class, 'appointment_id');
     }
 
-    // AppointmentService belongs to Service
+    // AppointmentService belongs to Service.
     public function service(): BelongsTo
     {
         return $this->belongsTo(Service::class, 'service_id');
+    }
+
+    // AppointmentService belongs to the assigned Stylist.
+    public function stylist(): BelongsTo
+    {
+        return $this->belongsTo(Stylist::class, 'stylist_id');
     }
 }

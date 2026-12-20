@@ -21,7 +21,19 @@ class AdminUserSeeder extends Seeder
                 'phone' => '0123456789',
                 'password' => Hash::make('password123'),
                 'status' => 'active',
-            ]
+            ],
         );
+        $roleCustomer = Role::where('slug', 'customer')->firstOrFail();
+        User::updateOrCreate(
+            ['email' => 'customer@gmail.com'],
+            [
+                'role_id' => $roleCustomer->id,
+                'name' => 'Customer',
+                'phone' => '0123456789',
+                'password' => Hash::make('password123'),
+                'status' => 'active',
+            ],
+        );
+
     }
 }
