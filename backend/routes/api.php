@@ -47,17 +47,31 @@ use App\Http\Controllers\PromotionController;
 // Authentication
 // =====================================================
 
+use App\Http\Controllers\GoogleMailController;
+
 Route::prefix('auth')->group(function () {
 
     Route::post('/register', [AuthController::class, 'register']);
     Route::post('/verify-otp', [AuthController::class, 'verifyOtp']);
     Route::post('/login', [AuthController::class, 'login']);
+
+    // Google Login
     Route::post('/google', [
         App\Http\Controllers\GoogleAuthController::class,
         'redirectToGoogle'
     ]);
-});
 
+    // Gmail OTP Authorization
+    Route::get('/google-mail/redirect', [
+        GoogleMailController::class,
+        'redirectToGoogle'
+    ]);
+
+    Route::get('/google-mail/callback', [
+        GoogleMailController::class,
+        'handleGoogleCallback'
+    ]);
+});
 
 // =====================================================
 // Authenticated Routes
