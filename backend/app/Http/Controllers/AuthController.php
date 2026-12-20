@@ -251,9 +251,13 @@ class AuthController extends Controller
                 ]);
             });
 
-            // 6. Send OTP email
-            Mail::to($validatedData['email'])->send(
-                new RegistrationOtpMail($otp, $validatedData['name'])
+            // 6. Send OTP email using Gmail API
+            app(\App\Services\GmailService::class)->send(
+                $validatedData['email'],
+                new RegistrationOtpMail(
+                    $otp,
+                    $validatedData['name']
+                )
             );
 
             // 7. Return response
