@@ -32,13 +32,13 @@ return [
     ],
     'google' => [
 
-        // Customer Google Login
+        // Customer Google Login (Socialite)
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
-        'login_redirect' => env('GOOGLE_LOGIN_REDIRECT_URI'),
+        'redirect' => env('GOOGLE_LOGIN_REDIRECT_URI'),
 
         // Gmail OTP Authorization
-        'redirect' => env('GOOGLE_REDIRECT_URI'),
+        'mail_redirect' => env('GOOGLE_REDIRECT_URI'),
         'mail_address' => env('GOOGLE_MAIL_ADDRESS'),
         'refresh_token' => env('GOOGLE_REFRESH_TOKEN'),
 
