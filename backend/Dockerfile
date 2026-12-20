@@ -19,10 +19,12 @@ RUN apt-get update && apt-get install -y \
     libpng-dev \
     libjpeg-dev \
     libfreetype6-dev \
+    libpq-dev \
     && update-ca-certificates \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install \
         pdo_mysql \
+        pdo_pgsql \
         mbstring \
         exif \
         pcntl \
@@ -61,10 +63,10 @@ RUN composer install \
 # =========================================
 RUN a2enmod rewrite
 
-# Change Apache port to 10000
+# Configure Apache to listen on Render port
 RUN sed -i 's/Listen 80/Listen 10000/' /etc/apache2/ports.conf
 
-# Change VirtualHost port
+# Configure VirtualHost
 RUN sed -i 's/<VirtualHost \*:80>/<VirtualHost *:10000>/' \
     /etc/apache2/sites-available/000-default.conf
 
@@ -85,11 +87,11 @@ RUN chown -R www-data:www-data storage bootstrap/cache \
     && chmod -R 775 storage bootstrap/cache
 
 # =========================================
-# 9. EXPOSE PORT
+# 9. EXPOSE RENDER PORT
 # =========================================
 EXPOSE 10000
 
 # =========================================
-# 10. RUN LARAVEL COMMANDS AND START APACHE
+# 10. START LARAVEL APPLICATION
 # =========================================
-CMD ["sh", "-c", "set -e; php artisan config:clear; php artisan config:cache; php artisan migrate --force; php artisan storage:link || true; php artisan route:cache; exec apache2-foreground"]
+CMD ["sh", "-c", "set -e; php artisan config:cache; php artisan migrate --force; php artisan storage:link || true; exec apache2-foreground"]
