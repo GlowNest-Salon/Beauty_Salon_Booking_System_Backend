@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AppointmentController;
+use App\Http\Controllers\AppointmentServiceController;
 use App\Http\Controllers\BranchServiceController;
 use App\Http\Controllers\ServiceCategoryController;
 use App\Http\Controllers\ServiceController;
@@ -49,7 +50,7 @@ use App\Http\Controllers\PromotionController;
 Route::prefix('auth')->group(function () {
 
     Route::post('/register', [AuthController::class, 'register']);
-    Route::post('/verify-otp',[AuthController::class, 'verifyOtp']);
+    Route::post('/verify-otp', [AuthController::class, 'verifyOtp']);
     Route::post('/login', [AuthController::class, 'login']);
     Route::post('/google', [
         App\Http\Controllers\GoogleAuthController::class,
@@ -103,8 +104,8 @@ Route::middleware('auth:sanctum')->group(function () {
 
 
     // =================================================
-// Menu Management
-// =================================================
+    // Menu Management
+    // =================================================
 
     Route::middleware('permission:view-menus')->group(function () {
         Route::get('/menus', [MenuController::class, 'index']);
@@ -632,8 +633,8 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     // =================================================
-// Promotion Branch Management
-// =================================================
+    // Promotion Branch Management
+    // =================================================
 
     // =================================================
     // SALON PACKAGE MANAGEMENT (ADMIN CUSTOM)
@@ -784,6 +785,11 @@ Route::middleware('auth:sanctum')->group(function () {
             AppointmentController::class,
             'show'
         ])->whereNumber('appointment');
+
+        Route::get('/appointment/{appointment}/services', [
+            AppointmentServiceController::class,
+            'index'
+        ])->whereNumber('appointment');
     });
 
     Route::middleware('permission:update-appointment')->group(function () {
@@ -876,9 +882,9 @@ Route::middleware('auth:sanctum')->group(function () {
     // Payment ======================================
 
     Route::middleware('permission:view-payments')->group(function () {
-    Route::get('/payments', [PaymentController::class, 'index']);
-    Route::get('/payments/summary', [PaymentController::class, 'summary']);
-    Route::get('/payments/{payment}', [PaymentController::class, 'show']);
+        Route::get('/payments', [PaymentController::class, 'index']);
+        Route::get('/payments/summary', [PaymentController::class, 'summary']);
+        Route::get('/payments/{payment}', [PaymentController::class, 'show']);
     });
 
     Route::middleware('permission:create-payments')->group(function () {
@@ -893,7 +899,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/payments/{payment}', [PaymentController::class, 'destroy']);
     });
 
-// Promotion ==============================================================
+    // Promotion ==============================================================
 
     Route::middleware('permission:view-promotions')->group(function () {
         Route::get('/promotions/{promotion}/branches', [
@@ -925,7 +931,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::middleware('permission:create-promotions')->group(function () {
         Route::post('/promotions', [PromotionController::class, 'store']);
-       });
+    });
 
     Route::middleware('permission:update-promotions')->group(function () {
         Route::put('/promotions/{promotion}', [PromotionController::class, 'update']);
@@ -934,7 +940,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('permission:delete-promotions')->group(function () {
         Route::delete('/promotions/{promotion}', [PromotionController::class, 'destroy']);
     });
-
 });
 
 // ================================

@@ -4,51 +4,36 @@ namespace App\Http\Controllers;
 
 use App\Http\Resources\AppointmentServiceResource;
 use App\Models\Appointment;
+use App\Models\StaffBranch;
 use Illuminate\Http\Request;
 
 class AppointmentServiceController extends Controller
 {
     /**
-     * Display a listing of the resource.
+     * Display services belonging to an authorized appointment.
      */
-    public function index(Appointment $appointment)
+    public function index(Request $request, Appointment $appointment)
     {
-        try {
-            // Retrieve appointment services
-            $services = $appointment->appointmentServices()
-                ->orderBy('id')
-                ->get();
+        // Restrict access to the user's assigned branches.
+        $appointment = Appointment::query()
+            ->whereIn(
+                'branch_id',
+                StaffBranch::query()
+                    ->where('user_id', $request->user()->id)
+                    ->select('branch_id')
+            )
+            ->findOrFail($appointment->id);
 
-            // Returna api resource
-            return AppointmentServiceResource::collection($services)
-                ->additional([
-                    'success' => true,
-                    'message' => 'Appointment services retrieved successfully',
-                ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to retrieve appointment services',
-                'error' => $e->getMessage(),
-            ], 500);
-        }
+        // Retrieve services in the correct sequence.
+        $services = $appointment->appointmentServices()
+            ->orderBy('sequence_order')
+            ->orderBy('id')
+            ->get();
+
+        return AppointmentServiceResource::collection($services)
+            ->additional([
+                'success' => true,
+                'message' => 'Appointment services retrieved successfully',
+            ]);
     }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, string $id)
-    {
-        // wait business rule
-    }
-
-    /**
-     * Calculate Booking / appointment price
-     */
-    public function calculatePrice(Request $request)
-    {
-        // wait salon package
-    }
-
-
 }
