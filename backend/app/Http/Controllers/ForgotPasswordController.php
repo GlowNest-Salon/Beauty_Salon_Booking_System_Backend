@@ -10,7 +10,6 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
 
 class ForgotPasswordController extends Controller
@@ -60,12 +59,13 @@ class ForgotPasswordController extends Controller
 
         // Send OTP email
         try {
-            Mail::to($email)->send(
+            app(\App\Services\GmailService::class)->send(
+                $email,
                 new PasswordResetOtpMail($otp)
             );
         } catch (\Throwable $e) {
 
-            \Log::error('OTP Email Error', [
+            \Illuminate\Support\Facades\Log::error('OTP Email Error', [
                 'message' => $e->getMessage(),
                 'file' => $e->getFile(),
                 'line' => $e->getLine(),
