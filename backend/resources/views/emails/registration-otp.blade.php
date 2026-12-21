@@ -44,7 +44,7 @@
                     <tr>
                         <td align="center" style="padding: 40px 32px 28px;">
                             <img
-                                src="{{ $message->embed(public_path('images/beauty-salon-logo.png')) }}"
+                                src="{{ $message->embed(public_path('../../../public/images/beauty-salon-logo.png')) }}"
                                 alt="Beauty Salon"
                                 width="220"
                                 height="220"

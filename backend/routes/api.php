@@ -8,6 +8,7 @@ use App\Http\Controllers\ServiceController;
 use Illuminate\Support\Facades\Route;
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BannerController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\PermissionController;
@@ -136,6 +137,37 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::middleware('permission:delete-menus')->group(function () {
         Route::delete('/menus/{id}', [MenuController::class, 'destroy']);
+    });
+
+    Route::middleware('permission:view-banners')->group(function () {
+        Route::get('/banners', [
+            BannerController::class,
+            'index'
+        ]);
+    });
+    Route::middleware('permission:create-banners')->group(function () {
+        Route::post('/banners', [
+            BannerController::class,
+            'store'
+        ]);
+    });
+    Route::middleware('permission:show-banners')->group(function () {
+        Route::get('/banners/{id}', [
+            BannerController::class,
+            'show'
+        ]);
+    });
+    Route::middleware('permission:update-banners')->group(function () {
+        Route::put('/banners/{id}', [
+            BannerController::class,
+            'update'
+        ]);
+    });
+    Route::middleware('permission:delete-banners')->group(function () {
+        Route::delete('/banners/{id}', [
+            BannerController::class,
+            'destroy'
+        ]);
     });
     // =================================================
     // User Management
