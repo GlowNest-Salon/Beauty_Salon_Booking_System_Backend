@@ -420,4 +420,124 @@ class AuthController extends Controller
             ], 500);
         }
     }
+    public function verifyOtp(Request $request)
+    {
+        try {
+
+            // 1. Validate Request
+            $validated = $request->validate([
+                'email' => 'required|email|exists:otp_verifications,email',
+                'otp' => 'required|string|digits:6',
+            ]);
+
+            // 2. Find Pending Registration
+            $otpRecord = DB::table('otp_verifications')
+                ->where('email', $validated['email'])
+                ->first();
+
+            if (!$otpRecord) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'OTP not found. Please register again.'
+                ], 404);
+            }
+
+            // 3. Check OTP Expiration
+            if (now()->greaterThan($otpRecord->expires_at)) {
+
+                DB::table('otp_verifications')
+                    ->where('email', $validated['email'])
+                    ->delete();
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'OTP has expired. Please register again.'
+                ], 422);
+            }
+
+            // 4. Check Maximum Attempts
+            if ($otpRecord->attempts >= 5) {
+
+                DB::table('otp_verifications')
+                    ->where('email', $validated['email'])
+                    ->delete();
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Too many incorrect attempts. Please register again.'
+                ], 429);
+            }
+
+            // 5. Verify OTP
+            if (!Hash::check($validated['otp'], $otpRecord->otp)) {
+
+                DB::table('otp_verifications')
+                    ->where('email', $validated['email'])
+                    ->increment('attempts');
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Invalid OTP.',
+                    'remaining_attempts' => 4 - $otpRecord->attempts
+                ], 422);
+            }
+
+            // 6. Create User After Successful Verification
+            $user = DB::transaction(function () use ($otpRecord) {
+
+                // Get Customer Role
+                $customerRole = Role::where('slug', 'customer')->first();
+
+                if (!$customerRole) {
+                    throw new \Exception('Customer role not found.');
+                }
+
+                // Create User
+                $user = User::create([
+                    'name' => $otpRecord->name,
+                    'email' => $otpRecord->email,
+                    'phone' => $otpRecord->phone,
+                    'password' => $otpRecord->password,
+                    'gender' => $otpRecord->gender,
+                    'address' => $otpRecord->address,
+                    'profile_image' => $otpRecord->profile_image,
+                    'role_id' => $customerRole->id,
+                    'status' => 'active',
+                    'email_verified_at' => now(),
+                ]);
+
+                // Delete Verified OTP
+                DB::table('otp_verifications')
+                    ->where('id', $otpRecord->id)
+                    ->delete();
+
+                return $user;
+            });
+
+            // 7. Return Success Response
+            return response()->json([
+                'success' => true,
+                'message' => 'Email verified successfully. Registration completed.',
+                'data' => [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'role' => 'customer',
+                    'email_verified' => true,
+                ]
+            ], 200);
+
+        } catch (\Illuminate\Validation\ValidationException $e) {
+
+            throw $e;
+
+        } catch (\Exception $e) {
+
+            return response()->json([
+                'success' => false,
+                'message' => 'OTP verification failed',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    }
 }
