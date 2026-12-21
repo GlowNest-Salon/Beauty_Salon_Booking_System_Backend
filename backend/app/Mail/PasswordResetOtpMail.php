@@ -17,9 +17,17 @@ class PasswordResetOtpMail extends Mailable
         $this->otp = $otp;
     }
 
-    public function build()
+    public function envelope(): \Illuminate\Mail\Mailables\Envelope
     {
-        return $this->subject('Password Reset Verification Code')
-                    ->view('emails.password-reset-otp');
+        return new \Illuminate\Mail\Mailables\Envelope(
+            subject: 'Password Reset Verification Code'
+        );
+    }
+
+    public function content(): \Illuminate\Mail\Mailables\Content
+    {
+        return new \Illuminate\Mail\Mailables\Content(
+            view: 'emails.password-reset-otp'
+        );
     }
 }
