@@ -23,6 +23,7 @@ use App\Http\Controllers\StaffBranchController;
 use App\Http\Controllers\CustomerMemberShipController;
 use App\Http\Controllers\CustomerTierConttroller;
 use App\Http\Controllers\CustomPackageController;
+use App\Http\Controllers\ForgotPasswordController;
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PaymentMethodController;
@@ -72,6 +73,22 @@ Route::prefix('auth')->group(function () {
         GoogleMailController::class,
         'handleGoogleCallback'
     ]);
+    Route::post('/forgot-password', [
+        ForgotPasswordController::class,
+        'sendOtp'
+    ])->middleware('throttle:3,1');
+
+    // Verify OTP
+    Route::post('/verify-forgot-password-otp', [
+        ForgotPasswordController::class,
+        'verifyOtp'
+    ])->middleware('throttle:5,1');
+
+    // Reset password
+    Route::post('/reset-password', [
+        ForgotPasswordController::class,
+        'resetPassword'
+    ])->middleware('throttle:5,1');
 });
 
 // =====================================================
