@@ -27,6 +27,7 @@ class User extends Authenticatable
         'status',
         'google_id',
         'provider',
+        'email_verified_at'
     ];
 
     protected $hidden = [
