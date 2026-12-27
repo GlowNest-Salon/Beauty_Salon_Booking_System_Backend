@@ -62,6 +62,10 @@ Route::prefix('auth')->group(function () {
         App\Http\Controllers\GoogleAuthController::class,
         'redirectToGoogle'
     ]);
+    Route::get('/google/callback', [
+        App\Http\Controllers\GoogleAuthController::class,
+        'handleGoogleCallback'
+    ]);
 
     // Gmail OTP Authorization
     Route::get('/google-mail/redirect', [
