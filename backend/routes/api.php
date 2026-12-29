@@ -56,7 +56,6 @@ Route::prefix('auth')->group(function () {
     Route::post('/register', [AuthController::class, 'register']);
     Route::post('/verify-otp', [AuthController::class, 'verifyOtp']);
     Route::post('/login', [AuthController::class, 'login']);
-    Route::get('/me', [AuthController::class, 'me']);
     // Google Login
     // Google Login
     Route::get('/google', [
@@ -102,13 +101,15 @@ Route::prefix('auth')->group(function () {
 // =====================================================
 Route::middleware('auth:sanctum')->group(function () {
 
-    // Authentication
+    /// Authentication
     Route::post('/logout', [AuthController::class, 'logout']);
+    Route::get('/me', [AuthController::class, 'me']);
 
+    // Branch Selection
     Route::post('/select-branches', [AuthController::class, 'selectBranch']);
-    //sideBar Dynamic
-    Route::get('/sidebar', [App\Http\Controllers\MenuController::class, 'sidebar']);
 
+    // Dynamic Sidebar
+    Route::get('/sidebar', [App\Http\Controllers\MenuController::class, 'sidebar']);
 
     // =================================================
     // Profile Management
