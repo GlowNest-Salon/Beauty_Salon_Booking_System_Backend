@@ -380,10 +380,16 @@ class AuthController extends Controller
         try {
             $user = $request->user()->load('role');
 
-            // Get all available permissions
-            $allPermissions = \App\Models\Permission::all();
+            if (!$user) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Unauthenticated'
+                ], 401);
+            }
 
             // Get effective permissions
+            $allPermissions = \App\Models\Permission::all();
+
             $permissions = $allPermissions
                 ->filter(function ($permission) use ($user) {
                     return $user->hasPermission($permission->slug);
@@ -394,7 +400,6 @@ class AuthController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'User information retrieved successfully',
-
                 'data' => [
                     'user' => [
                         'id' => $user->id,
@@ -402,13 +407,17 @@ class AuthController extends Controller
                         'email' => $user->email,
                         'phone' => $user->phone,
                         'profile_image' => $user->profile_image,
-                        'role' => $user->role?->name,
+
+                        'role' => [
+                            'id' => $user->role?->id,
+                            'name' => $user->role?->name,
+                            'slug' => $user->role?->slug,
+                        ],
+
                         'role_slug' => $user->role?->slug,
                     ],
-
                     'permissions' => $permissions,
                 ]
-
             ], 200);
 
         } catch (\Exception $e) {
