@@ -378,29 +378,40 @@ class AuthController extends Controller
     public function me(Request $request)
     {
         try {
-            $user = $request->user()->load('role');
 
+            // Get authenticated user
+            $user = $request->user();
+
+            // Check authentication
             if (!$user) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Unauthenticated'
+                    'message' => 'Unauthenticated.'
                 ], 401);
             }
 
-            // Get effective permissions
-            $allPermissions = \App\Models\Permission::all();
+            // Load role relationship
+            $user->load('role');
 
-            $permissions = $allPermissions
-                ->filter(function ($permission) use ($user) {
-                    return $user->hasPermission($permission->slug);
-                })
-                ->pluck('slug')
-                ->values();
+            // Get all permissions
+            $permissions = \App\Models\Permission::all();
+
+            $effectivePermissions = [];
+
+            foreach ($permissions as $permission) {
+
+                if ($user->hasPermission($permission->slug)) {
+                    $effectivePermissions[] = $permission;
+                }
+
+            }
 
             return response()->json([
                 'success' => true,
                 'message' => 'User information retrieved successfully',
+
                 'data' => [
+
                     'user' => [
                         'id' => $user->id,
                         'name' => $user->name,
@@ -408,25 +419,28 @@ class AuthController extends Controller
                         'phone' => $user->phone,
                         'profile_image' => $user->profile_image,
 
-                        'role' => [
-                            'id' => $user->role?->id,
-                            'name' => $user->role?->name,
-                            'slug' => $user->role?->slug,
-                        ],
+                        'role' => $user->role,
 
                         'role_slug' => $user->role?->slug,
                     ],
-                    'permissions' => $permissions,
+
+                    'permissions' => $effectivePermissions
+
                 ]
+
             ], 200);
 
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+
+            \Illuminate\Support\Facades\Log::error('Get authenticated user failed', [
+                'error' => $e->getMessage()
+            ]);
 
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to get user information',
-                'error' => $e->getMessage()
+                'message' => 'Unable to retrieve user information.'
             ], 500);
+
         }
     }
     public function verifyOtp(Request $request)
