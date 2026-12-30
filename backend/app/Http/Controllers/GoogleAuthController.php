@@ -106,8 +106,8 @@ class GoogleAuthController extends Controller
 
             // Redirect to React frontend with token
             return redirect(
-                config('app.frontend_url') .
-                '/auth/google/callback#token=' .
+                rtrim(config('app.frontend_url'), '/') .
+                '/auth/google/callback?token=' .
                 urlencode($token)
             );
 
